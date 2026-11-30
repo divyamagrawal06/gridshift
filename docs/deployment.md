@@ -11,14 +11,29 @@
 - Node.js 20+ and Python 3.12 for local development. The frontend build uses `npm ci`.
 - Set an AWS Budget alert before deployment. Avoid enabling paid Amplify compute upgrades or unrelated services.
 
+## Free Tier compatibility
+
+Checked against AWS pricing and account-plan documentation on 2026-11-30. The SAM stack is single-region and uses services listed for AWS's new Free Tier account experience: CloudFormation, API Gateway, Lambda, S3, DynamoDB, and Amplify. Service access, free allowances, and credits depend on the account's age and plan; included usage can expire or be exceeded, so this is Free Tier compatible, not a zero-cost guarantee. CloudFormation itself is free, but the resources it creates are billed at their service rates.
+
+- Lambda's published monthly allowance is 1 million requests and 400,000 GB-seconds. This function uses 1,024 MB and has a 30-second timeout; actual compute depends on solve duration and traffic.
+- API Gateway's published allowance is 1 million REST API calls per month for eligible new accounts, for up to 12 months.
+- Amplify's Standard build instance includes up to 1,000 build minutes per month on the listed Free Tier offer; CDN storage and data transfer also have usage limits.
+- S3's new-customer offer lists 5 GB storage, 20,000 GET requests, and 2,000 PUT requests per month for the first year. This bucket has versioning enabled, so old object versions continue to use storage.
+- DynamoDB's published 25 GB storage and 25 RCU/25 WCU allowance uses provisioned capacity. GridShift currently uses `PAY_PER_REQUEST`, whose request charges are not covered by those provisioned-capacity allowances; keep the cache small and monitor usage or switch to provisioned capacity if predictable low traffic matters more than burst handling.
+
+Sources: [AWS Free Tier account plans](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier.html), [supported services for new AWS accounts](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html), [Lambda pricing](https://aws.amazon.com/lambda/pricing/), [API Gateway pricing](https://aws.amazon.com/api-gateway/pricing/), [Amplify pricing](https://aws.amazon.com/amplify/pricing/), [S3 Free Tier FAQ](https://aws.amazon.com/s3/faqs/), [DynamoDB pricing](https://aws.amazon.com/dynamodb/pricing/), and [CloudFormation charges](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/GettingStarted.html).
+
 ## Deploy the backend
 
 From the repository root:
 
 ```bash
+sam validate --lint --template-file template.yaml
 sam build --template-file template.yaml
 sam deploy --guided --template-file .aws-sam/build/template.yaml --stack-name gridshift --region ap-south-1
 ```
+
+The Python 3.12 runtime must be available to SAM during `sam build`. The built Lambda package includes OR-Tools and measured about 193 MB uncompressed, below Lambda's 250 MB unzipped deployment-package quota. Leave room for future dependencies. The default API Gateway REST integration timeout is 29 seconds; CP-SAT is capped at 3 seconds by default, leaving time for validation and response handling.
 
 Choose a unique stack name, confirm the IAM role creation, and keep the generated `samconfig.toml` locally. The deploy output contains `ApiBaseUrl` and `HistoricalDataBucketName`.
 
