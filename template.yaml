@@ -1,0 +1,116 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: GridShift power-aware household workflow scheduler
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [x86_64]
+    MemorySize: 1024
+    Timeout: 30
+    Tracing: Active
+  Api:
+    Cors:
+      AllowMethods: "'GET,POST,OPTIONS'"
+      AllowHeaders: "'Content-Type'"
+      AllowOrigin: "'*'"
+
+Resources:
+  HistoricalDataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+
+  ScheduleCacheTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: request_hash
+          AttributeType: S
+      KeySchema:
+        - AttributeName: request_hash
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  GridShiftApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+
+  GridShiftFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: python3.12
+    Properties:
+      CodeUri: backend/
+      Handler: app.main.handler
+      Description: Validate workflows and optimize household schedules with OR-Tools CP-SAT.
+      Environment:
+        Variables:
+          SCHEDULE_CACHE_TABLE: !Ref ScheduleCacheTable
+          DATA_BUCKET: !Ref HistoricalDataBucket
+          DATA_OBJECT_KEY: datasets/trustbridge-summary.json
+      Policies:
+        - Statement:
+            - Sid: ReadHistoricalSummary
+              Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${HistoricalDataBucket.Arn}/datasets/trustbridge-summary.json'
+            - Sid: UseExpiringScheduleCache
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ScheduleCacheTable.Arn
+      Events:
+        Health:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/health
+            Method: GET
+        DataSummary:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/data-summary
+            Method: GET
+        Optimize:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/optimize
+            Method: POST
+        Evaluate:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/evaluate
+            Method: POST
+        Reschedule:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/reschedule
+            Method: POST
+
+Outputs:
+  ApiBaseUrl:
+    Description: Set as VITE_API_BASE_URL in the Amplify app build settings.
+    Value: !Sub 'https://${GridShiftApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/prod'
+  HistoricalDataBucketName:
+    Description: Upload the derived TrustBridge aggregate here after deployment.
+    Value: !Ref HistoricalDataBucket

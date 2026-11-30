@@ -1,0 +1,9 @@
+{
+  "name": "gridshift-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "test": "vitest run", "preview": "vite preview --host 0.0.0.0"},
+  "dependencies": {"@vitejs/plugin-react": "latest", "vite": "latest", "typescript": "latest", "react": "latest", "react-dom": "latest", "lucide-react": "^0.468.0", "papaparse": "^5.5.3"},
+  "devDependencies": {"vitest": "latest", "jsdom": "latest", "fake-indexeddb": "^6.2.4", "@testing-library/react": "^16.3.0", "@testing-library/jest-dom": "^6.9.1", "@types/react": "latest", "@types/react-dom": "latest", "@types/papaparse": "^5.3.16"}
+}

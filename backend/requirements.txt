@@ -1,0 +1,5 @@
+fastapi==0.128.0
+mangum==0.20.0
+ortools>=9.14,<10
+pydantic==2.12.5
+uvicorn==0.40.0
