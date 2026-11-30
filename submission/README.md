@@ -15,7 +15,7 @@ This directory is the local handoff pack for the hackathon folder. It contains t
 
 ## External links still required by the hackathon
 
-- **Live AWS prototype:** not available yet. The AWS role returns `AccessDenied` for CloudFormation `ValidateTemplate` and `ListStacks`, and Amplify `ListApps`; no stack or hosted app is deployed.
+- **Live AWS prototype:** https://gridshift.indexd.app (ap-south-1).
 - **Public code repository:** [github.com/dumbly-smart/gridshift](https://github.com/dumbly-smart/gridshift).
 - **Google Drive submission folder:** [GridShift — Campus to Cloud Hackathon Submission](https://drive.google.com/drive/folders/1sGlGklZQzA4vREaDJYTBU1zbl27O3gn-) contains the demo, source archive and written deliverables. It remains owner-only; the team leader must grant judge access from Drive.
 - **Techfest submission:** requires the team leader's event account and details.

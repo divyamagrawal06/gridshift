@@ -18,4 +18,4 @@ The OR-Tools CP-SAT solver places the example tasks inside a ten-hour horizon. E
 
 ## Evaluation and deployment
 
-GridShift compares CP-SAT with FIFO, earliest-deadline-first and an electricity-aware greedy policy under the same deterministic scenario. Completion, lost work, idle time and deadline misses are simulated metrics, not measured impact. The app is an offline-first React PWA with a Python API and a reproducible AWS SAM template for Lambda, API Gateway, S3 and DynamoDB, plus Amplify Hosting. The local deployment package is verified; this workspace's AWS role does not allow CloudFormation deployment yet.
+GridShift compares CP-SAT with FIFO, earliest-deadline-first and an electricity-aware greedy policy under the same deterministic scenario. Completion, lost work, idle time and deadline misses are simulated metrics, not measured impact. The app is an offline-first React PWA with a Python API and a reproducible AWS SAM template for Lambda, API Gateway, S3 and DynamoDB, plus Amplify Hosting. It is live on AWS at gridshift.indexd.app.

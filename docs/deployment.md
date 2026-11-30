@@ -51,7 +51,7 @@ curl <ApiBaseUrl>/api/health
 curl <ApiBaseUrl>/api/data-summary
 ```
 
-Before public use, restrict the API CORS origin to the Amplify domain. In `template.yaml`, replace `'*'` with that origin and redeploy. No authentication is configured in this MVP; do not put sensitive household or business details into a public endpoint.
+Before public use, restrict the API CORS origin to the site's domain with the `AllowedOrigin` stack parameter (for example `--parameter-overrides AllowedOrigin=https://gridshift.indexd.app`). It sets both the API Gateway preflight response and the FastAPI `ALLOWED_ORIGINS` variable. SAM does not create a new API Gateway deployment when only a parameter value changes, so after changing it run `aws apigateway create-deployment --rest-api-id <id> --stage-name prod`. No authentication is configured in this MVP; do not put sensitive household or business details into a public endpoint.
 
 ## Deploy the frontend
 
@@ -60,6 +60,14 @@ Before public use, restrict the API CORS origin to the Amplify domain. In `templ
 3. Set the Amplify environment variable `VITE_API_BASE_URL` to the `ApiBaseUrl` output, including `/prod` and without a trailing slash.
 4. Trigger a build. Verify the app loads, the source summary reports 32,697 TrustBridge rows and the verified ESMI sample reports 44,640 minute records, `/api/health` is online, optimization returns CP-SAT placements, and outage simulation updates the schedule.
 5. Keep the Amplify URL available through Demo Day, as required by the hackathon brief.
+
+## Notes from the live deployment
+
+The live prototype (https://gridshift.indexd.app, ap-south-1) was deployed from Windows with these differences from the steps above:
+
+- **Lambda package built without `sam build`.** On Windows, `sam build` without `--use-container` bundles Windows wheels for OR-Tools and pydantic-core, which fail to import on Lambda. Instead, Linux wheels were installed into a build folder with `pip install --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all: --target <dir> -r backend/requirements.txt`, `backend/app` was copied in, `CodeUri` was pointed at that folder, and the stack was deployed with `aws cloudformation package` + `aws cloudformation deploy --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND`.
+- **Frontend uploaded without a Git connection.** `npm run build` was run locally with `VITE_API_BASE_URL` set, `dist/` was zipped, and the zip was uploaded with Amplify `create-deployment` / `start-deployment`.
+- **Custom domain.** If the domain's CAA records include `issuewild` entries that do not list Amazon, Amplify's managed certificate (which covers the wildcard) fails. Issue an ACM certificate in us-east-1 for just the subdomain and attach it as a `CUSTOM` certificate instead. DNS records must be DNS-only (not proxied) when the domain is on Cloudflare.
 
 ## Local run
 
