@@ -1,0 +1,65 @@
+{
+  "dataset": "ESMI observed supply-quality report",
+  "source_organization": "Prayas Energy Group / Electricity Supply Monitoring Initiative",
+  "source_url": "https://watchyourpower.org/reports.php?category_id=3&state=Maharashtra&district=Pune&location_id=130&from_date=01%2F03%2F2018&to_date=31%2F03%2F2018",
+  "location": "Aundh- Pune",
+  "district": "Pune",
+  "state": "Maharashtra",
+  "period_start_local": "2018-03-01T00:00:00",
+  "period_end_local": "2018-03-31T23:59:00",
+  "timezone_note": "Source timestamps are timezone-naive local wall-clock values; no UTC offset is supplied or inferred.",
+  "total_minutes": 44640,
+  "category_minutes": {
+    "normal": 43233,
+    "low": 0,
+    "high": 0,
+    "no_supply": 27,
+    "no_data": 1380
+  },
+  "observed_minutes": 43260,
+  "unknown_minutes": 1380,
+  "no_supply_minutes": 27,
+  "no_supply_event_count": 1,
+  "no_supply_events": [
+    {
+      "start_local": "2018-03-16T13:22:00",
+      "end_local": "2018-03-16T13:49:00",
+      "duration_minutes": 27
+    }
+  ],
+  "no_supply_minutes_by_hour_local": {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 27,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0,
+    "19": 0,
+    "20": 0,
+    "21": 0,
+    "22": 0,
+    "23": 0
+  },
+  "minute_series_rows": 44640,
+  "validation": {
+    "category_totals_match_period": true,
+    "minute_series_contiguous": true,
+    "no_supply_count_matches_series": true,
+    "unknown_periods_are_not_time_localized": true
+  },
+  "semantics": "Historical, single-location measurements only. ESMI classifies voltage at or below 130 V as no supply. The source-reported no-data total remains unknown and is not allocated to hours. This report is not a live signal or forecast.",
+  "retrieved_at": "2026-11-30T17:36:26+05:30"
+}

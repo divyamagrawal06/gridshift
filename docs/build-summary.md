@@ -16,8 +16,8 @@ React, TypeScript, Vite, IndexedDB, a service worker, Python 3.12, FastAPI, Pyda
 
 - A 15-minute integer time grid keeps the model explainable and fast for home-scale workflows. It cannot express sub-slot timing.
 - Confirmed outage windows are hard exclusions for electric tasks. Planned windows are advisory. Historical report counts are a soft penalty only, and unknown conditions remain unknown.
-- The dataset integration bundles a derived TrustBridge aggregate rather than the raw files. ESMI's file schema remains unvalidated because Dataverse currently requires a guestbook response.
-- Offline access covers the app shell and local workflow/schedule data. Optimization and evaluation need connectivity to the API; the app clearly reports API unavailability.
+- The dataset integration bundles a derived TrustBridge aggregate rather than the raw files, plus a validated ESMI summary from one actual 31-day public WatchYourPower report. The ESMI report is rendered as historical evidence only; it does not feed outage probabilities or the scheduler. Its no-data minutes remain unknown and are not assigned to hours.
+- Offline access includes the app shell, hashed production assets, TrustBridge and ESMI summaries, and locally saved workflows/schedules. Optimization and evaluation need connectivity to the API; the app reports API unavailability.
 - No authentication is included. Requests are not persisted in the clear, but optimization results may be cached by hash for 12 hours. Do not use real sensitive data on the shared endpoint before adding authentication and account isolation.
 
 ## AWS Free Tier fit
@@ -26,6 +26,6 @@ The design avoids EC2, NAT gateways, always-on containers, and managed database 
 
 ## Deployment verification
 
-AWS SAM CLI 1.174.1 successfully validated `template.yaml` with lint and built the Python 3.12 Lambda package locally (about 193 MB uncompressed, under Lambda's 250 MB unzipped package quota). CP-SAT has a 3-second default solve limit, within API Gateway REST's default 29-second integration timeout. Live CloudFormation validation and deployment were not completed: the configured AWS role lacks `cloudformation:ValidateTemplate` and `cloudformation:ListStacks`. Deploy from an account role with the required CloudFormation, IAM, Lambda, API Gateway, S3, and DynamoDB permissions.
+AWS SAM CLI 1.174.1 successfully validated `template.yaml` with lint and built the Python 3.12 Lambda package locally (about 193 MB uncompressed, under Lambda's 250 MB unzipped package quota). CP-SAT has a 3-second default solve limit, within API Gateway REST's default 29-second integration timeout. The source is published at [github.com/dumbly-smart/gridshift](https://github.com/dumbly-smart/gridshift). Live CloudFormation validation and deployment were not completed: the configured AWS role lacks `cloudformation:ValidateTemplate` and `cloudformation:ListStacks`, and it also lacks `amplify:ListApps`. Deploy from an account role with the required CloudFormation, IAM, Lambda, API Gateway, S3, DynamoDB and Amplify permissions. No live URL is available in this workspace.
 
 Sources: [AWS Free Tier overview](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier.html), [Amplify Hosting quotas](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html), [Lambda web function timeout limits](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-configuration.html), [supported services for new AWS accounts](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html).

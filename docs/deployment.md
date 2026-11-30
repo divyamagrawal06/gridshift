@@ -30,10 +30,10 @@ From the repository root:
 ```bash
 sam validate --lint --template-file template.yaml
 sam build --template-file template.yaml
-sam deploy --guided --template-file .aws-sam/build/template.yaml --stack-name gridshift --region ap-south-1
+sam deploy --config-file samconfig.toml.example --config-env default --template-file .aws-sam/build/template.yaml
 ```
 
-The Python 3.12 runtime must be available to SAM during `sam build`. The built Lambda package includes OR-Tools and measured about 193 MB uncompressed, below Lambda's 250 MB unzipped deployment-package quota. Leave room for future dependencies. The default API Gateway REST integration timeout is 29 seconds; CP-SAT is capped at 3 seconds by default, leaving time for validation and response handling.
+The checked-in `samconfig.toml.example` records non-secret defaults for the stack name, region, packaging bucket resolution, and IAM acknowledgement. Copy it to `samconfig.toml` and change the stack name if it conflicts in your account; `samconfig.toml` is git-ignored. The deployment asks for change-set confirmation before it applies resources. The Python 3.12 runtime must be available to SAM during `sam build`. The built Lambda package includes OR-Tools and measured about 193 MB uncompressed, below Lambda's 250 MB unzipped deployment-package quota. Leave room for future dependencies. The default API Gateway REST integration timeout is 29 seconds; CP-SAT is capped at 3 seconds by default, leaving time for validation and response handling.
 
 Choose a unique stack name, confirm the IAM role creation, and keep the generated `samconfig.toml` locally. The deploy output contains `ApiBaseUrl` and `HistoricalDataBucketName`.
 
@@ -41,6 +41,7 @@ Upload the small aggregate to the S3 bucket printed by CloudFormation:
 
 ```bash
 aws s3 cp data/trustbridge-summary.json s3://<HistoricalDataBucketName>/datasets/trustbridge-summary.json --content-type application/json
+aws s3 cp data/esmi-summary.json s3://<HistoricalDataBucketName>/datasets/esmi-summary.json --content-type application/json
 ```
 
 Check the API:
@@ -57,7 +58,7 @@ Before public use, restrict the API CORS origin to the Amplify domain. In `templ
 1. Push the repository to a Git provider account and connect the repo to AWS Amplify Hosting.
 2. Configure the monorepo app root as `frontend`; Amplify reads `frontend/amplify.yml`.
 3. Set the Amplify environment variable `VITE_API_BASE_URL` to the `ApiBaseUrl` output, including `/prod` and without a trailing slash.
-4. Trigger a build. Verify the app loads, the source summary reports 32,697 rows, `/api/health` is online, optimization returns CP-SAT placements, and outage simulation updates the schedule.
+4. Trigger a build. Verify the app loads, the source summary reports 32,697 TrustBridge rows and the verified ESMI sample reports 44,640 minute records, `/api/health` is online, optimization returns CP-SAT placements, and outage simulation updates the schedule.
 5. Keep the Amplify URL available through Demo Day, as required by the hackathon brief.
 
 ## Local run
@@ -84,4 +85,4 @@ Open the Vite URL shown in the terminal. If the API is unavailable, saved workfl
 
 Amplify builds and data transfer, API Gateway calls, Lambda duration, S3 storage/requests, and DynamoDB on-demand reads/writes are usage-metered. Free Tier coverage depends on account age/plan and current offers; do not assume every service stays at zero cost. Check the Billing console and budget alerts during the demo period.
 
-When finished, remove resources with `sam delete --stack-name gridshift --region ap-south-1`, then delete the Amplify app and any remaining S3 object versions/bucket if you no longer need the data. The source summary is reproducible from the source CSVs and `scripts/build_historical_summary.py`.
+When finished, remove resources with `sam delete --stack-name gridshift --region ap-south-1`, then delete the Amplify app and any remaining S3 object versions/bucket if you no longer need the data. The TrustBridge summary is reproducible from the source CSVs and `scripts/build_historical_summary.py`. The ESMI summary is reproducible from the pinned public report URL with `python scripts/build_esmi_summary.py`; fetched HTML stays in the ignored `data/source-download/` folder.

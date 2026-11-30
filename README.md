@@ -12,12 +12,13 @@ See [deployment and local run instructions](docs/deployment.md). The frontend is
 - Manual planned and confirmed outage windows; outage-triggered rescheduling and checkpoint-aware recovery.
 - FIFO, earliest-deadline-first and electricity-aware greedy comparisons against GridShift using the same clearly labeled simulation.
 - TrustBridge Delhi historical reports from BRPL/BYPL/TPDDL, validated from the actual 2024–25 CSVs and bundled as an aggregate with provenance.
+- A verified ESMI minute-level sample for Aundh, Pune (March 2018), showing source-reported no-supply windows separately from unknown/no-data minutes; the sample is not a live signal or scheduler forecast.
 - Responsive PWA, IndexedDB persistence, service-worker app-shell caching, CSV import and local historical/confirmed/unknown evidence labels.
 - AWS SAM infrastructure and Amplify build configuration.
 
 ## Evidence limits
 
-There is no live outage feed. TrustBridge data is historical, Delhi-only, unevenly reported and not a household outage probability. ESMI's actual CSV/TSV contents could not be inspected because Harvard Dataverse requires a guestbook response, so ESMI readings are not integrated. See [research and data notes](docs/research-and-data.md).
+There is no live outage feed. TrustBridge data is historical, Delhi-only, unevenly reported and not a household outage probability. The ESMI integration is one historical report from a single Maharashtra location, not a representative sample or forecast; source-reported no-data intervals remain unknown. See [research and data notes](docs/research-and-data.md).
 
 ## Submission materials
 
@@ -26,9 +27,10 @@ There is no live outage feed. TrustBridge data is historical, Delhi-only, uneven
 - [Architecture diagram and notes](docs/architecture.md)
 - [Deployment guide](docs/deployment.md)
 - [Under-3-minute demo outline](docs/demo-script.md)
+- [Public source repository](https://github.com/dumbly-smart/gridshift)
 - Source PDF: `Campus_to_Cloud_Hackathon_sponsored_by_AWS.docx_2_compressed.pdf`
 
-The AWS prototype URL and public repository link must be added after deploying and publishing from an AWS account. The infrastructure is prepared, but this workspace has not been deployed to AWS.
+The public source repository is available above. The AWS prototype URL is not available yet: this workspace's AWS role is denied CloudFormation and Amplify access, so no live stack or hosted app has been deployed.
 
 ## Test
 

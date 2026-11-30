@@ -74,18 +74,40 @@ def _save_schedule(key: str, result: dict) -> None:
 def _historical_summary() -> dict:
     bucket = os.getenv("DATA_BUCKET")
     object_key = os.getenv("DATA_OBJECT_KEY", "datasets/trustbridge-summary.json")
+    esmi_key = os.getenv("ESMI_DATA_OBJECT_KEY", "datasets/esmi-summary.json")
+    summary = None
     if bucket:
         try:
             import boto3
 
             response = boto3.client("s3").get_object(Bucket=bucket, Key=object_key)
-            return json.loads(response["Body"].read())
+            summary = json.loads(response["Body"].read())
         except Exception:
             pass
-    local_file = Path(__file__).resolve().parent / "trustbridge-summary.json"
-    if local_file.exists():
-        return json.loads(local_file.read_text(encoding="utf-8"))
-    raise HTTPException(status_code=503, detail="Historical summary is not available")
+    local_dir = Path(__file__).resolve().parent
+    if not isinstance(summary, dict):
+        local_file = local_dir / "trustbridge-summary.json"
+        if local_file.exists():
+            summary = json.loads(local_file.read_text(encoding="utf-8"))
+    if not isinstance(summary, dict):
+        raise HTTPException(status_code=503, detail="Historical summary is not available")
+
+    esmi_summary = None
+    if bucket:
+        try:
+            import boto3
+
+            response = boto3.client("s3").get_object(Bucket=bucket, Key=esmi_key)
+            esmi_summary = json.loads(response["Body"].read())
+        except Exception:
+            pass
+    if not isinstance(esmi_summary, dict):
+        local_esmi_file = local_dir / "esmi-summary.json"
+        if local_esmi_file.exists():
+            esmi_summary = json.loads(local_esmi_file.read_text(encoding="utf-8"))
+    if isinstance(esmi_summary, dict):
+        summary["esmi_sample"] = esmi_summary
+    return summary
 
 
 @app.get("/api/health")

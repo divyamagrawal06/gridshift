@@ -4,3 +4,26 @@ export type Workflow = { horizon_start: string; horizon_hours: number; tasks: Ta
 export type Placement = { task_id: string; start: string; end: string; status: 'scheduled' | 'unscheduled'; reason?: string; checkpoint_minutes: number };
 export type Schedule = { solver_status: string; placements: Placement[]; objective_score: number; explanation: string; generated_at: string };
 export type Evaluation = { label: string; scenario_id: string; scenario_description: string; policies: { policy: string; scenario_id: string; completed_tasks: number; completed_rate_pct: number; lost_work_minutes: number; idle_minutes: number; deadline_violations: number }[] };
+export type EsmiHistoricalSummary = {
+  dataset: string;
+  source_organization: string;
+  source_url: string;
+  location: string;
+  district: string;
+  state: string;
+  period_start_local: string;
+  period_end_local: string;
+  timezone_note: string;
+  total_minutes: number;
+  category_minutes: Record<string, number>;
+  observed_minutes: number;
+  unknown_minutes: number;
+  no_supply_minutes: number;
+  no_supply_event_count: number;
+  no_supply_events: { start_local: string; end_local: string; duration_minutes: number }[];
+  no_supply_minutes_by_hour_local: Record<string, number>;
+  minute_series_rows: number;
+  validation: Record<string, boolean>;
+  semantics: string;
+  retrieved_at: string;
+};

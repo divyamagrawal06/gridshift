@@ -65,12 +65,17 @@ Resources:
           SCHEDULE_CACHE_TABLE: !Ref ScheduleCacheTable
           DATA_BUCKET: !Ref HistoricalDataBucket
           DATA_OBJECT_KEY: datasets/trustbridge-summary.json
+          ESMI_DATA_OBJECT_KEY: datasets/esmi-summary.json
       Policies:
         - Statement:
             - Sid: ReadHistoricalSummary
               Effect: Allow
               Action: s3:GetObject
               Resource: !Sub '${HistoricalDataBucket.Arn}/datasets/trustbridge-summary.json'
+            - Sid: ReadEsmiHistoricalSample
+              Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${HistoricalDataBucket.Arn}/datasets/esmi-summary.json'
             - Sid: UseExpiringScheduleCache
               Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem]

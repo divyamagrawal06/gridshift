@@ -1,0 +1,84 @@
+1
+00:00:00,000 --> 00:00:07,989
+Electricity interruptions do not stop every job. In a
+bakery, charging the point of sale and running the oven
+
+2
+00:00:07,989 --> 00:00:14,296
+need power; preparation, packing and customer messages can
+continue. GridShift helps a household or microbusiness
+
+3
+00:00:14,296 --> 00:00:17,239
+keep work moving when electricity is uncertain.
+
+4
+00:00:17,239 --> 00:00:25,552
+Work is modeled as a directed dependency graph. Tasks have
+duration, deadline, priority, shared people or equipment,
+
+5
+00:00:25,552 --> 00:00:32,398
+an electricity requirement and a checkpoint interval. The
+schedule respects prerequisites and resource conflicts.
+
+6
+00:00:32,398 --> 00:00:40,693
+These sources are historical, not a live forecast.
+TrustBridge provides 32,697 Delhi outage reports.
+
+7
+00:00:40,693 --> 00:00:51,951
+GridShift also inspected one ESMI report for Aundh, Pune:
+44,640 minute records from March 2018. It contains 27 no-
+
+8
+00:00:51,951 --> 00:00:58,469
+supply minutes and 1,380 unknown minutes. Those unknown
+intervals stay unknown.
+
+9
+00:00:58,469 --> 00:01:06,527
+The OR-Tools CP-SAT solver places the example tasks inside
+a ten-hour horizon. Electric work avoids confirmed
+
+10
+00:01:06,527 --> 00:01:09,548
+interruptions while non-electric work remains schedulable.
+
+11
+00:01:09,548 --> 00:01:16,540
+When a confirmed outage arrives, power-dependent tasks
+move, non-electric tasks can continue, and completed
+
+12
+00:01:16,540 --> 00:01:18,538
+checkpoint units are preserved.
+
+13
+00:01:18,538 --> 00:01:25,429
+GridShift compares CP-SAT with FIFO, earliest-deadline-
+first and an electricity-aware greedy policy under the
+
+14
+00:01:25,429 --> 00:01:32,813
+same deterministic scenario. Completion, lost work, idle
+time and deadline misses are simulated metrics, not
+
+15
+00:01:32,813 --> 00:01:33,797
+measured impact.
+
+16
+00:01:33,797 --> 00:01:42,724
+The app is an offline-first React PWA with a Python API
+and a reproducible AWS SAM template for Lambda, API
+
+17
+00:01:42,724 --> 00:01:50,312
+Gateway, S3 and DynamoDB, plus Amplify Hosting. The local
+deployment package is verified; this workspace's AWS role
+
+18
+00:01:50,312 --> 00:01:52,990
+does not allow CloudFormation deployment yet.
