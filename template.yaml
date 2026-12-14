@@ -9,13 +9,19 @@ Globals:
     MemorySize: 1024
     Timeout: 30
     Tracing: Active
-  Api:
-    Cors:
-      AllowMethods: "'GET,POST,OPTIONS'"
-      AllowHeaders: "'Content-Type'"
-      AllowOrigin: "'*'"
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: Browser origin allowed to call the API (e.g. https://main.<appid>.amplifyapp.com). Use '*' only for local testing.
 
 Resources:
+  GridShiftLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
   HistoricalDataBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -51,6 +57,10 @@ Resources:
     Type: AWS::Serverless::Api
     Properties:
       StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
+        AllowOrigin: !Sub "'${AllowedOrigin}'"
 
   GridShiftFunction:
     Type: AWS::Serverless::Function
@@ -60,8 +70,11 @@ Resources:
       CodeUri: backend/
       Handler: app.main.handler
       Description: Validate workflows and optimize household schedules with OR-Tools CP-SAT.
+      LoggingConfig:
+        LogGroup: !Ref GridShiftLogGroup
       Environment:
         Variables:
+          ALLOWED_ORIGINS: !Ref AllowedOrigin
           SCHEDULE_CACHE_TABLE: !Ref ScheduleCacheTable
           DATA_BUCKET: !Ref HistoricalDataBucket
           DATA_OBJECT_KEY: datasets/trustbridge-summary.json
