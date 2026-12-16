@@ -22,7 +22,10 @@ from .backup import plan_backup
 from .models import BackupSource, OutageWindow, ScheduleResult, Task, Workflow
 from .scheduler import FINE_SLOT_MINUTES, optimize_schedule
 from .validation import validate_workflow
+from .bot_secrets import get_secret
 from .voice_inputs import minutes_or_unknown, rate_or_unknown, yes_or_no
+from .voice_link import (claim_digest, mint_scoped_token, verify_scoped_token,
+                         verify_session_assertion)
 
 IST = timezone(timedelta(hours=5, minutes=30))
 STATE_TTL_SECONDS = 48 * 60 * 60
@@ -47,7 +50,10 @@ def _now() -> datetime:
 
 
 def require_token(authorization: str = Header(default="")) -> None:
-    expected = os.getenv("VOICE_TOOL_TOKEN", "")
+    try:
+        expected = get_secret("VOICE_TOOL_TOKEN")
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail="Voice tools are unavailable") from error
     if not expected:
         raise HTTPException(status_code=503, detail="Voice tools are not configured")
     if not hmac.compare_digest(authorization.encode(), f"Bearer {expected}".encode()):
@@ -132,6 +138,24 @@ class GeneratorRun(BaseModel):
     @property
     def whole_cut_cost(self) -> float:
         return round(self.whole_cut_minutes * self.cost_per_hour / 60, 2)
+
+
+class LinkExchangeRequest(BaseModel):
+    code: str = Field(min_length=24, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class LinkedSaveDayRequest(BaseModel):
+    jobs: list[Job] = Field(min_length=1, max_length=20)
+
+    @field_validator("jobs", mode="before")
+    @classmethod
+    def jobs_from_json(cls, value: Any) -> Any:
+        return json.loads(value) if isinstance(value, str) else value
+
+
+class LinkedJobStatusRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    done: bool
 
 
 def _table():
@@ -341,6 +365,193 @@ def _run_note(run: GeneratorRun, now: datetime) -> str:
 
 def _assumed_note(assumed: list[str]) -> list[str]:
     return [f"Assuming these are finished: {', '.join(assumed)}."] if assumed else []
+
+
+def _bot_table():
+    name = os.getenv("BOT_WORKSPACES_TABLE")
+    if not name:
+        raise HTTPException(status_code=503, detail="Linked bot workspaces are not configured")
+    try:
+        import boto3
+        return boto3.resource("dynamodb").Table(name)
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="Linked bot workspaces are unavailable") from error
+
+
+def _linked_context(session_token: str, assertion: str) -> tuple[dict, dict]:
+    token = verify_scoped_token(session_token)
+    session = verify_session_assertion(assertion)
+    if not hmac.compare_digest(str(token["sub"]), str(session["sub"])):
+        raise HTTPException(status_code=403, detail="This voice session does not own the linked workspace token")
+    table = _bot_table()
+    if not _owner_resolves(table, token["owner"], token["workspace"]):
+        raise HTTPException(status_code=403, detail="This workspace link is no longer active")
+    item = table.get_item(Key={"workspace_key": token["workspace"]}, ConsistentRead=True).get("Item")
+    if not item or bool(item.get("delete_pending", False)):
+        raise HTTPException(status_code=404, detail="The linked workspace is unavailable")
+    try:
+        state = {"workflow": Workflow.model_validate(json.loads(item["workflow_json"])),
+                 "schedule": ScheduleResult.model_validate(json.loads(item["schedule_json"])) if item.get("schedule_json") else None,
+                 "version": int(item.get("version", 0))}
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="The linked workspace could not be read") from error
+    return state, {"table": table, "item": item, "token": token}
+
+
+def _owner_resolves(table, owner: str, target: str) -> bool:
+    """Accept a legacy direct owner key or require a current alias for opaque workspaces."""
+    alias = table.get_item(Key={"workspace_key": f"identity:{owner}"}, ConsistentRead=True).get("Item")
+    if alias:
+        return alias.get("target_workspace_key") == target
+    return target == owner
+
+
+def _save_linked(workflow: Workflow, schedule: ScheduleResult, context: dict) -> None:
+    item = context["item"]
+    updated = dict(item)
+    updated.update({"workflow_json": json.dumps(workflow.model_dump(mode="json"), separators=(",", ":")),
+                    "schedule_json": json.dumps(schedule.model_dump(mode="json"), separators=(",", ":")),
+                    "version": int(item.get("version", 0)) + 1,
+                    "updated_at": datetime.now(timezone.utc).isoformat()})
+    try:
+        context["table"].put_item(Item=updated, ConditionExpression="version = :expected",
+                                   ExpressionAttributeValues={":expected": int(item.get("version", 0))})
+    except Exception as error:
+        response = getattr(error, "response", {})
+        if error.__class__.__name__ == "ConditionalCheckFailedException" or response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            raise HTTPException(status_code=409, detail="Workspace changed during this call; ask again") from error
+        raise HTTPException(status_code=503, detail="Could not save the linked workspace") from error
+
+
+def _linked_replan(workflow: Workflow, now: datetime, notes: list[str], context: dict) -> dict:
+    schedule = optimize_schedule(workflow, max_seconds=2.0)
+    _save_linked(workflow, schedule, context)
+    return _reply(workflow, schedule, now, notes)
+
+
+@router.post("/link/exchange")
+def exchange_link(request: LinkExchangeRequest,
+                  assertion: str = Header(default="", alias="X-Voice-Session-Assertion")) -> dict:
+    """Consume a bot-owner-approved, short-lived handoff in an authenticated call."""
+    session = verify_session_assertion(assertion)
+    table = _bot_table()
+    key = f"voice_claim:{claim_digest(request.code)}"
+    try:
+        result = table.get_item(Key={"workspace_key": key}, ConsistentRead=True).get("Item")
+        if not result:
+            raise HTTPException(status_code=401, detail="Link code is invalid or expired")
+        now = int(time.time())
+        owner, target = result.get("owner_identity"), result.get("target_workspace_key")
+        if not owner or not target or int(result.get("event_expires_at", 0)) <= now:
+            raise HTTPException(status_code=401, detail="Link code is invalid or expired")
+        # A conditional update guarantees a code can mint at most one session token.
+        table.update_item(Key={"workspace_key": key},
+                          UpdateExpression="SET consumed_at = :now",
+                          ConditionExpression="attribute_not_exists(consumed_at) AND event_expires_at > :now",
+                          ExpressionAttributeValues={":now": now})
+        if not _owner_resolves(table, owner, target):
+            raise HTTPException(status_code=403, detail="The owner no longer has this workspace link")
+        workspace = table.get_item(Key={"workspace_key": target}, ConsistentRead=True).get("Item")
+        if not workspace or bool(workspace.get("delete_pending", False)):
+            raise HTTPException(status_code=404, detail="The linked workspace is unavailable")
+        token = mint_scoped_token(workspace_key=target, owner_identity=owner, subject=str(session["sub"]))
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(status_code=401, detail="Link code is invalid, expired, or already used") from error
+    return {"ok": True, "session_token": token, "expires_in_seconds": 28800,
+            "say": "Your GridShift workspace is linked for this call session."}
+
+
+@router.post("/linked/save-day")
+def linked_save_day(request: LinkedSaveDayRequest,
+                    session_token: str = Header(default="", alias="X-Voice-Session-Token"),
+                    assertion: str = Header(default="", alias="X-Voice-Session-Assertion")) -> dict:
+    now = _now()
+    context_state, context = _linked_context(session_token, assertion)
+    ids = {_name(job.title): f"job-{index + 1}" for index, job in enumerate(request.jobs)}
+    if len(ids) != len(request.jobs):
+        return _problem("Two jobs have the same name. Ask for different names.")
+    try:
+        tasks = []
+        for job in request.jobs:
+            unknown = [title for title in job.after if _name(title) not in ids]
+            if unknown:
+                return _problem(f"{job.title} waits for {unknown[0]}, which is not in the list.")
+            resources = [job.worker.strip() or "you"] + ([job.machine.strip()] if job.machine.strip() else [])
+            tasks.append(Task(id=ids[_name(job.title)], title=job.title.strip(), duration_minutes=job.minutes,
+                              dependencies=[ids[_name(title)] for title in job.after], deadline=_due(job.due, now),
+                              resources=[_name(item) for item in resources], requires_electricity=job.needs_power,
+                              checkpoint_minutes=CHECKPOINT_MINUTES))
+        old = context_state["workflow"]
+        workflow = Workflow(horizon_start=now, horizon_hours=_horizon_hours(tasks, now), tasks=tasks,
+                            outages=[item for item in old.outages if item.id == CUT_ID and item.end > now])
+        validate_workflow(workflow.model_dump(mode="json"))
+    except (ValidationError, ValueError) as error:
+        detail = error.errors()[0]["msg"] if isinstance(error, ValidationError) else str(error)
+        return _problem(f"That list could not be planned: {detail}.")
+    return _linked_replan(workflow, now, [f"Saved {len(tasks)} jobs."], context)
+
+
+def _linked_current(session_token: str, assertion: str, *, power_lost: bool = False):
+    now = _now()
+    state, context = _linked_context(session_token, assertion)
+    schedule = state["schedule"]
+    if not schedule:
+        return now, state["workflow"], [], context, None
+    workflow, assumed = _advance(state["workflow"], schedule, now, power_lost=power_lost)
+    return now, workflow, assumed, context, schedule
+
+
+@router.post("/linked/plan")
+def linked_plan(session_token: str = Header(default="", alias="X-Voice-Session-Token"),
+                assertion: str = Header(default="", alias="X-Voice-Session-Assertion")) -> dict:
+    now, workflow, assumed, context, schedule = _linked_current(session_token, assertion)
+    if schedule is None:
+        return _problem(NO_DAY)
+    notes = _assumed_note(assumed)
+    cut = _active_cut(workflow, now)
+    if cut: notes.append(f"Power is marked off until about {_clock(cut.end)}.")
+    return _linked_replan(workflow, now, notes, context)
+
+
+@router.post("/linked/power-cut")
+def linked_power_cut(request: PowerCutRequest,
+                     session_token: str = Header(default="", alias="X-Voice-Session-Token"),
+                     assertion: str = Header(default="", alias="X-Voice-Session-Assertion")) -> dict:
+    now, workflow, assumed, context, schedule = _linked_current(session_token, assertion, power_lost=True)
+    if schedule is None: return _problem(NO_DAY)
+    minutes = request.expected_minutes or TYPICAL_CUT_MINUTES
+    cut = OutageWindow(id=CUT_ID, start=now, end=now + timedelta(minutes=minutes), status="confirmed",
+                       source="caller" if request.expected_minutes else "estimate", reason="Reported by phone")
+    workflow = workflow.model_copy(update={"outages": [item for item in workflow.outages if item.id != CUT_ID] + [cut]})
+    note = (f"Planning for power to return at about {_clock(cut.end)}." if request.expected_minutes else
+            f"Return time is unknown, so this plan guesses about {minutes} minutes, until {_clock(cut.end)}. That is an estimate, not a forecast.")
+    return _linked_replan(workflow, now, _assumed_note(assumed) + [note], context)
+
+
+@router.post("/linked/power-back")
+def linked_power_back(session_token: str = Header(default="", alias="X-Voice-Session-Token"),
+                      assertion: str = Header(default="", alias="X-Voice-Session-Assertion")) -> dict:
+    now, workflow, assumed, context, schedule = _linked_current(session_token, assertion)
+    if schedule is None: return _problem(NO_DAY)
+    workflow = workflow.model_copy(update={"outages": [item for item in workflow.outages if item.id != CUT_ID]})
+    return _linked_replan(workflow, now, _assumed_note(assumed) + ["Power is back."], context)
+
+
+@router.post("/linked/job-status")
+def linked_job_status(request: LinkedJobStatusRequest,
+                      session_token: str = Header(default="", alias="X-Voice-Session-Token"),
+                      assertion: str = Header(default="", alias="X-Voice-Session-Assertion")) -> dict:
+    now, workflow, assumed, context, schedule = _linked_current(session_token, assertion)
+    if schedule is None: return _problem(NO_DAY)
+    task = _find(workflow, request.title)
+    if task is None:
+        return _problem("No single job matches that name. The jobs are: " + ", ".join(item.title for item in workflow.tasks) + ".")
+    minutes = task.duration_minutes if request.done else 0
+    workflow = workflow.model_copy(update={"tasks": [item.model_copy(update={"completed_minutes": minutes}) if item.id == task.id else item for item in workflow.tasks]})
+    note = f"{task.title} is marked {'finished' if request.done else 'not done, so it starts from the beginning'}."
+    return _linked_replan(workflow, now, _assumed_note([title for title in assumed if title != task.title]) + [note], context)
 
 
 @router.post("/save-day")

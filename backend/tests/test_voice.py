@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app import voice
+from app.voice_link import claim_digest, mint_scoped_token, sign_session_assertion
 from app.main import app
 
 client = TestClient(app)
@@ -135,3 +136,60 @@ def test_storage_failure_is_not_reported_as_saved(monkeypatch):
         raise RuntimeError("table unavailable")
     monkeypatch.setattr(voice, "_table", broken)
     assert post("save-day", {"jobs": JOBS}).status_code == 503
+
+
+class BotTable:
+    def __init__(self):
+        self.items = {}
+
+    def get_item(self, *, Key, ConsistentRead=False):
+        item = self.items.get(Key["workspace_key"])
+        return {"Item": dict(item)} if item else {}
+
+    def update_item(self, *, Key, UpdateExpression, ConditionExpression, ExpressionAttributeValues):
+        item = self.items.get(Key["workspace_key"])
+        if not item or "consumed_at" in item or item.get("event_expires_at", 0) <= ExpressionAttributeValues[":now"]:
+            raise RuntimeError("conditional failed")
+        item["consumed_at"] = ExpressionAttributeValues[":now"]
+
+    def put_item(self, *, Item, ConditionExpression, ExpressionAttributeValues):
+        key = Item["workspace_key"]
+        if int(self.items[key].get("version", 0)) != ExpressionAttributeValues[":expected"]:
+            raise RuntimeError("conditional failed")
+        self.items[key] = dict(Item)
+
+
+def test_one_time_bot_handoff_mints_a_session_scoped_token_and_updates_shared_workspace(monkeypatch):
+    monkeypatch.setenv("VOICE_SESSION_AUTH_SECRET", "x" * 48)
+    post("save-day", {"jobs": JOBS})
+    table = BotTable()
+    workspace = saved()
+    table.items["identity:telegram:42"] = {"workspace_key": "identity:telegram:42", "target_workspace_key": "ws-1"}
+    table.items["ws-1"] = {"workspace_key": "ws-1", "workflow_json": json.dumps(workspace["workflow"]),
+                           "schedule_json": json.dumps(workspace["schedule"]), "version": 4}
+    code = "A" * 32
+    claim_key = f"voice_claim:{claim_digest(code)}"
+    table.items[claim_key] = {"workspace_key": claim_key, "owner_identity": "telegram:42",
+                              "target_workspace_key": "ws-1", "event_expires_at": 4_000_000_000}
+    monkeypatch.setattr(voice, "_bot_table", lambda: table)
+    assertion = sign_session_assertion("call-abc")
+    exchange = client.post("/api/voice/link/exchange", json={"code": code}, headers={
+        "Authorization": "Bearer test-token", "X-Voice-Session-Assertion": assertion})
+    assert exchange.status_code == 200
+    token = exchange.json()["session_token"]
+    headers = {"Authorization": "Bearer test-token", "X-Voice-Session-Token": token,
+               "X-Voice-Session-Assertion": assertion}
+    assert client.post("/api/voice/linked/plan", headers=headers).status_code == 200
+    assert int(table.items["ws-1"]["version"]) == 5
+    assert client.post("/api/voice/link/exchange", json={"code": code}, headers={
+        "Authorization": "Bearer test-token", "X-Voice-Session-Assertion": assertion}).status_code == 401
+    assert client.post("/api/voice/linked/plan", headers={"Authorization": "Bearer test-token"}).status_code == 401
+
+
+def test_scoped_token_is_bound_to_authenticated_voice_session(monkeypatch):
+    monkeypatch.setenv("VOICE_SESSION_AUTH_SECRET", "x" * 48)
+    token = mint_scoped_token(workspace_key="ws", owner_identity="telegram:42", subject="call-a")
+    response = client.post("/api/voice/linked/plan", headers={"Authorization": "Bearer test-token",
+                             "X-Voice-Session-Token": token,
+                             "X-Voice-Session-Assertion": sign_session_assertion("call-b")})
+    assert response.status_code == 403

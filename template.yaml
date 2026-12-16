@@ -24,31 +24,34 @@ Parameters:
     Type: String
     Default: Sector 20, Rohini
     Description: Area to look for in the announced cuts, as a sector number and place name.
-  VoiceToolToken:
+  VoiceToolTokenSecretId:
     Type: String
-    NoEcho: true
     Default: ''
-    Description: Shared secret the phone voice agent sends as a bearer token. Leave empty to keep the voice tools off.
-  TelegramBotToken:
+    Description: Secrets Manager ARN containing the phone integration bearer token.
+  VoiceSessionAuthSecretId:
     Type: String
-    Default: ""
-    NoEcho: true
-  TelegramWebhookSecret:
+    Default: ''
+    Description: Secrets Manager ARN for trusted signed voice-session assertions.
+  TelegramBotTokenSecretId:
     Type: String
-    Default: ""
-    NoEcho: true
-  WhatsAppAppSecret:
+    Default: ''
+    Description: Secrets Manager ARN containing the Telegram bot token.
+  TelegramWebhookSecretSecretId:
     Type: String
-    Default: ""
-    NoEcho: true
-  WhatsAppVerifyToken:
+    Default: ''
+    Description: Secrets Manager ARN containing Telegram's webhook verification secret.
+  WhatsAppAppSecretSecretId:
     Type: String
-    Default: ""
-    NoEcho: true
-  WhatsAppAccessToken:
+    Default: ''
+    Description: Secrets Manager ARN containing the WhatsApp app signature secret.
+  WhatsAppVerifyTokenSecretId:
     Type: String
-    Default: ""
-    NoEcho: true
+    Default: ''
+    Description: Secrets Manager ARN containing the WhatsApp webhook verification token.
+  WhatsAppAccessTokenSecretId:
+    Type: String
+    Default: ''
+    Description: Secrets Manager ARN containing the WhatsApp API access token.
   WhatsAppPhoneNumberId:
     Type: String
     Default: ""
@@ -62,6 +65,15 @@ Parameters:
     AllowedPattern: '^$|^.{8,}$'
     ConstraintDescription: must be empty or at least 8 characters
     Description: PIN for the Reset control on the Live call page, at least 8 characters. Leave empty to keep the reset off.
+
+Conditions:
+  HasVoiceToolTokenSecret: !Not [!Equals [!Ref VoiceToolTokenSecretId, '']]
+  HasVoiceSessionAuthSecret: !Not [!Equals [!Ref VoiceSessionAuthSecretId, '']]
+  HasTelegramBotTokenSecret: !Not [!Equals [!Ref TelegramBotTokenSecretId, '']]
+  HasTelegramWebhookSecret: !Not [!Equals [!Ref TelegramWebhookSecretSecretId, '']]
+  HasWhatsAppAppSecret: !Not [!Equals [!Ref WhatsAppAppSecretSecretId, '']]
+  HasWhatsAppVerifyToken: !Not [!Equals [!Ref WhatsAppVerifyTokenSecretId, '']]
+  HasWhatsAppAccessToken: !Not [!Equals [!Ref WhatsAppAccessTokenSecretId, '']]
 
 Resources:
   GridShiftLogGroup:
@@ -132,6 +144,27 @@ Resources:
         deadLetterTargetArn: !GetAtt BotInboxDeadLetterQueue.Arn
         maxReceiveCount: 5
 
+  # New ordered inbox queue. Keep the prior standard queue and its mapping
+  # below until any deployed backlog has drained.
+  BotInboxFifoDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      FifoQueue: true
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  BotInboxFifoQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      FifoQueue: true
+      ContentBasedDeduplication: false
+      VisibilityTimeout: 180
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt BotInboxFifoDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
   BotOutboxDeadLetterQueue:
     Type: AWS::SQS::Queue
     Properties:
@@ -157,7 +190,7 @@ Resources:
       StageName: prod
       Cors:
         AllowMethods: "'GET,POST,OPTIONS'"
-        AllowHeaders: "'Content-Type,X-Demo-Pin'"
+        AllowHeaders: "'Content-Type,X-Demo-Pin,Authorization,X-Voice-Session-Token,X-Voice-Session-Assertion'"
         AllowOrigin: !Sub "'${AllowedOrigin}'"
 
   EveningCallRule:
@@ -194,19 +227,18 @@ Resources:
       Environment:
         Variables:
           ALLOWED_ORIGINS: !Ref AllowedOrigin
-          VOICE_TOOL_TOKEN: !Ref VoiceToolToken
+          VOICE_TOOL_TOKEN_SECRET_ID: !Ref VoiceToolTokenSecretId
+          VOICE_SESSION_AUTH_SECRET_SECRET_ID: !Ref VoiceSessionAuthSecretId
           DEMO_PIN: !Ref DemoPin
           SCHEDULE_CACHE_TABLE: !Ref ScheduleCacheTable
           DATA_BUCKET: !Ref HistoricalDataBucket
           DATA_OBJECT_KEY: datasets/trustbridge-summary.json
           ESMI_DATA_OBJECT_KEY: datasets/esmi-summary.json
           BOT_WORKSPACES_TABLE: !Ref BotWorkspacesTable
-          BOT_INBOX_QUEUE_URL: !Ref BotInboxQueue
-          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
-          TELEGRAM_WEBHOOK_SECRET: !Ref TelegramWebhookSecret
-          WHATSAPP_APP_SECRET: !Ref WhatsAppAppSecret
-          WHATSAPP_VERIFY_TOKEN: !Ref WhatsAppVerifyToken
-          WHATSAPP_ACCESS_TOKEN: !Ref WhatsAppAccessToken
+          BOT_INBOX_QUEUE_URL: !Ref BotInboxFifoQueue
+          TELEGRAM_WEBHOOK_SECRET_SECRET_ID: !Ref TelegramWebhookSecretSecretId
+          WHATSAPP_APP_SECRET_SECRET_ID: !Ref WhatsAppAppSecretSecretId
+          WHATSAPP_VERIFY_TOKEN_SECRET_ID: !Ref WhatsAppVerifyTokenSecretId
           WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsAppPhoneNumberId
           WHATSAPP_GRAPH_VERSION: !Ref WhatsAppGraphVersion
           CALL_CONFIG_PREFIX: /gridshift/calls
@@ -220,7 +252,7 @@ Resources:
             - Sid: EnqueueBotUpdates
               Effect: Allow
               Action: sqs:SendMessage
-              Resource: !GetAtt BotInboxQueue.Arn
+              Resource: !GetAtt BotInboxFifoQueue.Arn
             - Sid: ReadHistoricalSummary
               Effect: Allow
               Action: s3:GetObject
@@ -241,6 +273,41 @@ Resources:
               Effect: Allow
               Action: ssm:GetParameters
               Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/gridshift/calls/*'
+            - !If
+              - HasVoiceToolTokenSecret
+              - Sid: ReadVoiceIntegrationToken
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref VoiceToolTokenSecretId
+              - !Ref AWS::NoValue
+            - !If
+              - HasVoiceSessionAuthSecret
+              - Sid: ReadVoiceSessionAuthSecret
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref VoiceSessionAuthSecretId
+              - !Ref AWS::NoValue
+            - !If
+              - HasTelegramWebhookSecret
+              - Sid: ReadTelegramWebhookSecret
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref TelegramWebhookSecretSecretId
+              - !Ref AWS::NoValue
+            - !If
+              - HasWhatsAppAppSecret
+              - Sid: ReadWhatsAppAppSecret
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref WhatsAppAppSecretSecretId
+              - !Ref AWS::NoValue
+            - !If
+              - HasWhatsAppVerifyToken
+              - Sid: ReadWhatsAppVerifyToken
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref WhatsAppVerifyTokenSecretId
+              - !Ref AWS::NoValue
       Events:
         Health:
           Type: Api
@@ -325,6 +392,42 @@ Resources:
             RestApiId: !Ref GridShiftApi
             Path: /api/voice/job-status
             Method: POST
+        VoiceLinkExchange:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/link/exchange
+            Method: POST
+        VoiceLinkedSaveDay:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/linked/save-day
+            Method: POST
+        VoiceLinkedPlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/linked/plan
+            Method: POST
+        VoiceLinkedPowerCut:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/linked/power-cut
+            Method: POST
+        VoiceLinkedPowerBack:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/linked/power-back
+            Method: POST
+        VoiceLinkedJobStatus:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/linked/job-status
+            Method: POST
         TelegramWebhook:
           Type: Api
           Properties:
@@ -367,8 +470,8 @@ Resources:
         Variables:
           BOT_WORKSPACES_TABLE: !Ref BotWorkspacesTable
           BOT_OUTBOX_QUEUE_URL: !Ref BotOutboxQueue
-          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
-          WHATSAPP_ACCESS_TOKEN: !Ref WhatsAppAccessToken
+          TELEGRAM_BOT_TOKEN_SECRET_ID: !Ref TelegramBotTokenSecretId
+          WHATSAPP_ACCESS_TOKEN_SECRET_ID: !Ref WhatsAppAccessTokenSecretId
           WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsAppPhoneNumberId
           WHATSAPP_GRAPH_VERSION: !Ref WhatsAppGraphVersion
       Policies:
@@ -376,8 +479,34 @@ Resources:
             TableName: !Ref BotWorkspacesTable
         - SQSSendMessagePolicy:
             QueueName: !GetAtt BotOutboxQueue.QueueName
+        - Statement:
+            # Always present so the policy is valid when no bot secret is configured.
+            - Sid: DescribeGridShiftSecrets
+              Effect: Allow
+              Action: secretsmanager:DescribeSecret
+              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:gridshift/*'
+            - !If
+              - HasTelegramBotTokenSecret
+              - Sid: ReadTelegramDeliveryToken
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref TelegramBotTokenSecretId
+              - !Ref AWS::NoValue
+            - !If
+              - HasWhatsAppAccessToken
+              - Sid: ReadWhatsAppDeliveryToken
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref WhatsAppAccessTokenSecretId
+              - !Ref AWS::NoValue
       Events:
         BotInbox:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt BotInboxFifoQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes: [ReportBatchItemFailures]
+        LegacyInboxDrain:
           Type: SQS
           Properties:
             Queue: !GetAtt BotInboxQueue.Arn
@@ -393,8 +522,8 @@ Resources:
       Timeout: 30
       Environment:
         Variables:
-          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
-          WHATSAPP_ACCESS_TOKEN: !Ref WhatsAppAccessToken
+          TELEGRAM_BOT_TOKEN_SECRET_ID: !Ref TelegramBotTokenSecretId
+          WHATSAPP_ACCESS_TOKEN_SECRET_ID: !Ref WhatsAppAccessTokenSecretId
           WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsAppPhoneNumberId
           WHATSAPP_GRAPH_VERSION: !Ref WhatsAppGraphVersion
       Events:
@@ -402,8 +531,30 @@ Resources:
           Type: SQS
           Properties:
             Queue: !GetAtt BotOutboxQueue.Arn
-            BatchSize: 5
+            # Preserve per-chat FIFO ordering when a delivery fails.
+            BatchSize: 1
             FunctionResponseTypes: [ReportBatchItemFailures]
+      Policies:
+        - Statement:
+            # Always present so the policy is valid when no bot secret is configured.
+            - Sid: DescribeGridShiftSecrets
+              Effect: Allow
+              Action: secretsmanager:DescribeSecret
+              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:gridshift/*'
+            - !If
+              - HasTelegramBotTokenSecret
+              - Sid: ReadTelegramDeliveryToken
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref TelegramBotTokenSecretId
+              - !Ref AWS::NoValue
+            - !If
+              - HasWhatsAppAccessToken
+              - Sid: ReadWhatsAppDeliveryToken
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref WhatsAppAccessTokenSecretId
+              - !Ref AWS::NoValue
 
 
 Outputs:

@@ -1,0 +1,14 @@
+.figure { display: grid; gap: var(--s-2); margin: 0; }
+.bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 2px; height: 120px; }
+.col { position: relative; height: 100%; display: flex; align-items: flex-end; }
+.bar { display: block; width: 100%; height: 100%; border-radius: 3px 3px 0 0; background: var(--historical); opacity: .82; transform-origin: bottom; transition: transform var(--dur-slow) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.col[data-hover='true'] .bar { opacity: 1; }
+.tip { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 3; padding: 3px var(--s-2); border-radius: var(--r-sm); background: var(--night); color: var(--on-night); font-size: var(--fs-micro); white-space: nowrap; pointer-events: none; }
+.axis { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); }
+.axis small { font-size: var(--fs-micro); color: var(--ink-3); white-space: nowrap; }
+.caption { font-size: var(--fs-small); color: var(--ink-2); }
+.tableView summary { width: max-content; font-size: var(--fs-small); font-weight: 600; color: var(--link); cursor: pointer; }
+.tableView table { margin-top: var(--s-3); border-collapse: collapse; font-size: var(--fs-small); font-variant-numeric: tabular-nums; columns: 2; }
+.tableView th, .tableView td { padding: 4px var(--s-4) 4px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.tableView thead th { color: var(--ink-2); font-weight: 600; }
+.tableView tbody th { font-weight: 500; }
