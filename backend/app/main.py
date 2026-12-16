@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from .backup import plan_backup
 from .evaluation import evaluate_scenario
+from .live import router as live_router
 from .models import BackupSource, OutageWindow, ScheduleResult
 from .reschedule import reschedule_for_outage
 from .scheduler import optimize_schedule
@@ -29,7 +30,7 @@ app.add_middleware(
     allow_origins=os.getenv("ALLOWED_ORIGINS", "*").split(","),
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Demo-Pin"],
 )
 
 
@@ -176,5 +177,6 @@ def backup_plan(payload: dict[str, Any]) -> dict:
 
 
 app.include_router(voice_router)
+app.include_router(live_router)
 
 handler = Mangum(app, lifespan="off")
