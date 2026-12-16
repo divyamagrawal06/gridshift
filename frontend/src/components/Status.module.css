@@ -1,0 +1,34 @@
+/* Status labels in the home page's language: night for a power cut, marigold for power in use. */
+.label {
+  display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 var(--s-3);
+  border-radius: var(--r-pill); font-size: var(--fs-small); font-weight: 600; line-height: 1; white-space: nowrap;
+  color: var(--ink-2); background: var(--mist); border: 1px solid var(--line);
+}
+.label[data-kind='confirmed'] { color: var(--outage-confirmed-text); background: var(--outage-confirmed-fill); border-color: var(--night); }
+.label[data-kind='planned'] { color: var(--night); background: var(--outage-planned-fill); border: 1px dashed var(--night); }
+.label[data-kind='historical'] { color: var(--historical); background: var(--historical-fill); border-color: transparent; }
+.label[data-kind='unknown'] { color: var(--unknown-text); background: var(--unknown-fill); border-color: var(--line); }
+.label[data-kind='power'] { color: var(--power-available-text); background: var(--power-available-fill); border-color: var(--power-available); }
+.label[data-kind='simulated'] { color: var(--ink-2); background: transparent; border: 1px dashed var(--line-strong); }
+
+/* Swatches echo the home page legend: a small rounded square with an ink edge. */
+.swatch { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 4px; border: 1.5px solid var(--ink); }
+.swatch[data-kind='confirmed'] { background: var(--night); border-color: var(--night); }
+.label[data-kind='confirmed'] .swatch { border-color: var(--on-night-2); }
+.swatch[data-kind='planned'] { background: var(--hatch-planned); border-color: var(--night); border-style: dashed; }
+.swatch[data-kind='historical'] { background: var(--historical-fill); border-color: var(--historical); }
+.swatch[data-kind='unknown'] { background: var(--dots-unknown); border-color: var(--unknown); }
+.swatch[data-kind='power'] { background: var(--marigold); border-color: var(--ink); }
+.swatch[data-kind='flexible'] { background: var(--surface); border-color: var(--ink); }
+.swatch[data-kind='simulated'] { background: transparent; border-style: dashed; border-color: var(--ink-3); }
+
+.hintWrap { position: relative; display: inline-flex; }
+.hintTrigger { display: inline-flex; border-radius: var(--r-pill); cursor: help; }
+.tip {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 40; width: max-content; max-width: 280px;
+  padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--night); color: var(--on-night);
+  font-size: var(--fs-small); font-weight: 400; line-height: 1.45; white-space: normal; box-shadow: var(--shadow-pop);
+  opacity: 0; transform: translateY(-4px); pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.tip[data-open='true'] { opacity: 1; transform: none; }

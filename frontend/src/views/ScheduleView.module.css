@@ -1,0 +1,6 @@
+.legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-size: var(--fs-small); color: var(--ink-2); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.list { display: grid; }
+.list li { display: flex; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-small); }
+.list li b { font-weight: 600; }
+.list li span { color: var(--ink-2); }

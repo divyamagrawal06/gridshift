@@ -1,0 +1,25 @@
+.figure { display: grid; gap: var(--s-2); margin: 0; }
+.arches { display: block; width: 100%; height: auto; overflow: visible; }
+.arch .shape { fill: var(--surface); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.arch[data-state='power'] .shape { fill: var(--marigold); }
+.arch[data-state='cut'] .shape { fill: var(--night); stroke: var(--night); }
+
+/* The home page's power-cut flicker (home.css gh-power-cut): the lit arch stutters, then goes dark. */
+.flicker { fill: var(--marigold); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; opacity: 0; }
+.flicker[data-from='free'] { fill: var(--surface); }
+@media (prefers-reduced-motion: no-preference) {
+  .flicker { animation: power-cut 320ms steps(3, end) calc(80ms + var(--i) * 45ms) backwards; }
+  .shape[data-enter='true'] { animation: light-up 300ms var(--ease-out) calc(var(--i) * 20ms) backwards; }
+}
+@keyframes power-cut { from { opacity: 1; } 40% { opacity: .25; } 60% { opacity: .8; } to { opacity: 0; } }
+@keyframes light-up { from { opacity: .2; } }
+
+.hours { position: relative; height: 20px; }
+.hours span { position: absolute; top: 0; font-size: var(--fs-micro); font-weight: 500; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-small); color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: var(--s-2); }
+.legend i { width: 14px; height: 18px; border: 2px solid var(--ink); border-radius: 7px 7px 2px 2px; background: var(--surface); }
+.legend i[data-state='power'] { background: var(--marigold); }
+.legend i[data-state='cut'] { background: var(--night); border-color: var(--night); }
+.scale { margin-left: auto; color: var(--ink-3); }
+@media (max-width: 767px) { .scale { margin-left: 0; } }

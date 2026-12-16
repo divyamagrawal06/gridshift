@@ -1,0 +1,24 @@
+/* Pill buttons, as on the home page: ink-filled for the main action, white with a soft border otherwise. */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  border: 1px solid transparent; border-radius: var(--r-pill);
+  font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.button:hover:not(:disabled) { transform: translateY(-1px); }
+.button:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.button:disabled { opacity: .55; }
+.button svg { flex: none; }
+
+.md { height: 44px; padding: 0 var(--s-5); font-size: var(--fs-body); }
+.sm { height: 36px; padding: 0 var(--s-4); font-size: var(--fs-small); }
+
+.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+.secondary { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.secondary:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
+.ghost { background: transparent; color: var(--ink-2); }
+.ghost:hover:not(:disabled) { background: var(--mist); color: var(--ink); }
+
+.spin { animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

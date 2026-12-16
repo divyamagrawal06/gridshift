@@ -67,4 +67,45 @@ describe('service worker release upgrade', () => {
     expect(currentCache.has(`${origin}/assets/index-new.js`)).toBe(true);
     expect(currentCache.has(`${origin}/assets/index-new.css`)).toBe(true);
   });
+
+  it('precaches lazily loaded chunks from the build manifest so the app opens offline', async () => {
+    const origin = 'https://gridshift.example';
+    const cached = new Set<string>();
+    const manifest = JSON.stringify({ 'index.html': { file: 'assets/index-a.js', css: ['assets/index-a.css'] }, 'src/app/AppSection.tsx': { file: 'assets/AppSection-b.js', isDynamicEntry: true } });
+    const fetchAsset = async (input: string) => { const path = new URL(input, origin).pathname; return makeResponse(path === '/.vite/manifest.json' ? manifest : path === '/' ? '<script src="/assets/index-a.js"></script>' : 'asset'); };
+    const cacheApi = {
+      open: async () => ({ addAll: async (paths: string[]) => paths.forEach(p => cached.add(new URL(p, origin).pathname)), match: async (p: string) => makeResponse(new URL(p, origin).pathname === '/' ? '<script src="/assets/index-a.js"></script>' : ''), put: async () => undefined }),
+      keys: async () => [], delete: async () => true, match: async () => undefined,
+    };
+    const listeners = new Map<string, (event: { waitUntil: (p: Promise<unknown>) => void }) => void>();
+    const self = { location: { origin }, clients: { claim: async () => undefined }, skipWaiting: () => undefined, addEventListener: (name: string, fn: (event: { waitUntil: (p: Promise<unknown>) => void }) => void) => listeners.set(name, fn) };
+    new Function('self', 'caches', 'fetch', 'URL', 'Response', workerSource)(self, cacheApi, fetchAsset, URL, {});
+    const waits: Promise<unknown>[] = [];
+    listeners.get('install')!({ waitUntil: p => waits.push(p) });
+    await Promise.all(waits);
+    expect(cached.has('/assets/AppSection-b.js')).toBe(true);
+    expect(cached.has('/assets/index-a.css')).toBe(true);
+  });
+
+  it('serves the network page on navigation so a new deploy is picked up, and the cached page offline', async () => {
+    const origin = 'https://gridshift.example';
+    const cache = new Map<string, CachedResponse>([[`${origin}/`, makeResponse('old page')]]);
+    let online = true;
+    const network = async () => { if (!online) throw new TypeError('offline'); return { ...makeResponse('new page'), ok: true }; };
+    const caches = {
+      open: async () => ({ put: async (request: { url: string } | string, response: CachedResponse) => { cache.set(typeof request === 'string' ? new URL(request, origin).href : request.url, response); } }),
+      match: async (request: { url: string } | string) => cache.get(typeof request === 'string' ? new URL(request, origin).href : request.url),
+    };
+    const listeners = new Map<string, (event: unknown) => void>();
+    const self = { location: { origin }, clients: { claim: async () => undefined }, skipWaiting: () => undefined, addEventListener: (name: string, fn: (event: unknown) => void) => listeners.set(name, fn) };
+    new Function('self', 'caches', 'fetch', 'URL', 'Response', workerSource)(self, caches, network, URL, { error: () => makeResponse('error') });
+    const navigate = async () => {
+      let responded: Promise<CachedResponse> | undefined;
+      listeners.get('fetch')!({ request: { method: 'GET', mode: 'navigate', url: `${origin}/` }, respondWith: (p: Promise<CachedResponse>) => { responded = p; } });
+      return (await responded!).text();
+    };
+    expect(await navigate()).toBe('new page');
+    online = false;
+    expect(await navigate()).toBe('new page');
+  });
 });

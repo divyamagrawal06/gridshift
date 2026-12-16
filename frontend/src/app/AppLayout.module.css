@@ -1,0 +1,72 @@
+/* The sidebar is night, like the home page's phone-agent panel; the page itself is the home page's paper.
+   The night column is painted on the shell so it reaches the bottom of long pages; the aside stays sticky. */
+.shell {
+  display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100dvh;
+  background: linear-gradient(to right, var(--night) var(--sidebar-w), transparent var(--sidebar-w));
+}
+
+.sidebar {
+  position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: var(--s-7);
+  padding: var(--s-6) var(--s-4); color: var(--on-night-2);
+}
+.brand { display: inline-flex; align-items: center; padding: var(--s-1) var(--s-2); color: var(--on-night); text-decoration: none; border-radius: var(--r-md); }
+.brand:hover { color: var(--on-night); }
+.nav { display: grid; gap: 4px; }
+.navLink {
+  position: relative; display: flex; align-items: center; gap: var(--s-3); height: 44px; padding: 0 var(--s-4);
+  border-radius: var(--r-pill); color: var(--on-night-2); font-weight: 500; text-decoration: none; isolation: isolate;
+}
+.navLink:hover { color: var(--on-night); }
+.navLink:hover::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgb(255 255 255 / .06); }
+.navLink[aria-current='page'] { color: var(--ink); font-weight: 600; }
+.navLink:focus-visible { outline-color: var(--marigold); }
+/* The marigold pill slides to the page you pick (motion layoutId); "lit" is the page you are on. */
+.navPill { position: absolute; inset: 0; z-index: -1; border-radius: var(--r-pill); background: var(--marigold); }
+.badge { margin-left: auto; min-width: 24px; padding: 0 7px; border-radius: var(--r-pill); background: rgb(255 255 255 / .12); font-size: var(--fs-micro); font-weight: 600; line-height: 22px; text-align: center; color: var(--on-night); font-variant-numeric: tabular-nums; }
+.navLink[aria-current='page'] .badge { background: rgb(19 32 28 / .14); color: var(--ink); }
+.sidebarFoot { margin-top: auto; display: grid; justify-items: start; gap: var(--s-3); padding: 0 var(--s-2); }
+.howButton { display: flex; align-items: center; gap: var(--s-3); height: 40px; padding: 0 var(--s-2); border: 0; border-radius: var(--r-pill); background: transparent; color: var(--on-night-2); font-weight: 500; text-align: left; }
+.howButton:hover { color: var(--on-night); }
+.howButton:focus-visible { outline-color: var(--marigold); }
+
+.connection { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-small); color: inherit; }
+.connection > span { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--unknown); }
+.connection[data-status='online'] > span { background: var(--marigold); box-shadow: 0 0 0 3px rgb(255 176 31 / .25); }
+.connection[data-status='offline'] > span { background: var(--saffron); }
+
+.main { min-width: 0; padding: var(--s-9) var(--s-9) var(--s-10); outline: none; }
+.page { max-width: var(--content-max); margin: 0 auto; view-transition-name: page; }
+/* First visit to a page this session: its header and sections rise in, one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  .page[data-first='true'] > *,
+  .page[data-first='true'] > * > :is(section, div, dl, figure) { animation: rise 360ms var(--ease-out) backwards; }
+  .page[data-first='true'] > *:nth-child(2), .page[data-first='true'] > * > :nth-child(2) { animation-delay: 50ms; }
+  .page[data-first='true'] > *:nth-child(3), .page[data-first='true'] > * > :nth-child(3) { animation-delay: 100ms; }
+  .page[data-first='true'] > *:nth-child(4), .page[data-first='true'] > * > :nth-child(4) { animation-delay: 150ms; }
+  .page[data-first='true'] > *:nth-child(n + 5), .page[data-first='true'] > * > :nth-child(n + 5) { animation-delay: 200ms; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+.phoneBar, .tabbar { display: none; }
+
+@media (max-width: 1100px) { .main { padding: var(--s-8) var(--s-6) var(--s-9); } }
+
+@media (max-width: 767px) {
+  .shell { grid-template-columns: minmax(0, 1fr); background: none; }
+  .sidebar { display: none; }
+  .phoneBar {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+    height: 60px; padding: 0 var(--s-2) 0 var(--s-3); background: var(--night); color: var(--on-night-2);
+  }
+  .phoneBarEnd { display: flex; align-items: center; gap: var(--s-1); }
+  .phoneBarEnd .connection { font-size: var(--fs-micro); }
+  .iconButton { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--on-night-2); }
+  .main { padding: var(--s-6) var(--s-4) calc(var(--tabbar-h) + var(--s-8) + env(safe-area-inset-bottom)); }
+  .tabbar {
+    position: fixed; z-index: 30; left: var(--s-3); right: var(--s-3); bottom: calc(var(--s-3) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr);
+    height: var(--tabbar-h); padding: 6px; border-radius: var(--r-pill); background: var(--night); box-shadow: var(--shadow-pop);
+  }
+  .tab { position: relative; display: grid; place-items: center; align-content: center; gap: 1px; border-radius: var(--r-pill); color: var(--on-night-2); font-size: var(--fs-micro); font-weight: 500; text-decoration: none; isolation: isolate; }
+  .tab[aria-current='page'] { color: var(--ink); font-weight: 600; }
+  .tab .navPill { border-radius: var(--r-pill); }
+}

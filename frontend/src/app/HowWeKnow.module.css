@@ -1,0 +1,7 @@
+.body { display: grid; gap: var(--s-6); }
+.body section { display: grid; justify-items: start; gap: var(--s-2); }
+.body p, .body dd { color: var(--ink-2); max-width: 60ch; }
+.body h3 { font-size: var(--fs-h3); }
+.body dl { display: grid; gap: var(--s-1); margin-top: var(--s-2); }
+.body dt { font-weight: 600; margin-top: var(--s-2); }
+.body dd { margin: 0; font-size: var(--fs-small); }
