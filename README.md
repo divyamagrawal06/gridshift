@@ -17,6 +17,7 @@ See [deployment and local run instructions](docs/deployment.md). The frontend is
 - Heatmap of maintenance cuts announced by Tata Power-DDL for North and North-West Delhi, with the source, time and age always shown (in this repository; not yet deployed).
 - [Evening-before phone call](docs/voice-agent.md#evening-before-call) about a matching announced cut, off by default (in this repository; not yet deployed, and no call has been placed).
 - AWS SAM infrastructure and Amplify build configuration.
+- Telegram and WhatsApp Cloud API bot integration with shared scheduling commands and queued message delivery. See the [bot port plan](docs/bot-port-plan.md) and [deployment guide](docs/deployment.md) for setup and remaining staging requirements.
 
 ## Evidence limits
 
