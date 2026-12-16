@@ -30,7 +30,7 @@ There is no live outage feed. TrustBridge data is historical, Delhi-only, uneven
 - [Public source repository](https://github.com/dumbly-smart/gridshift)
 - Source PDF: `Campus_to_Cloud_Hackathon_sponsored_by_AWS.docx_2_compressed.pdf`
 
-The public source repository is available above. The AWS prototype URL is not available yet: this workspace's AWS role is denied CloudFormation and Amplify access, so no live stack or hosted app has been deployed.
+**Live AWS prototype:** https://gridshift.indexd.app (Amplify Hosting + API Gateway + Lambda + S3 + DynamoDB, region ap-south-1).
 
 ## Test
 
