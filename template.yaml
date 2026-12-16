@@ -55,6 +55,13 @@ Parameters:
   WhatsAppGraphVersion:
     Type: String
     Default: v27.0
+  DemoPin:
+    Type: String
+    NoEcho: true
+    Default: ''
+    AllowedPattern: '^$|^.{8,}$'
+    ConstraintDescription: must be empty or at least 8 characters
+    Description: PIN for the Reset control on the Live call page, at least 8 characters. Leave empty to keep the reset off.
 
 Resources:
   GridShiftLogGroup:
@@ -150,7 +157,7 @@ Resources:
       StageName: prod
       Cors:
         AllowMethods: "'GET,POST,OPTIONS'"
-        AllowHeaders: "'Content-Type'"
+        AllowHeaders: "'Content-Type,X-Demo-Pin'"
         AllowOrigin: !Sub "'${AllowedOrigin}'"
 
   EveningCallRule:
@@ -188,6 +195,7 @@ Resources:
         Variables:
           ALLOWED_ORIGINS: !Ref AllowedOrigin
           VOICE_TOOL_TOKEN: !Ref VoiceToolToken
+          DEMO_PIN: !Ref DemoPin
           SCHEDULE_CACHE_TABLE: !Ref ScheduleCacheTable
           DATA_BUCKET: !Ref HistoricalDataBucket
           DATA_OBJECT_KEY: datasets/trustbridge-summary.json
@@ -322,6 +330,24 @@ Resources:
           Properties:
             RestApiId: !Ref GridShiftApi
             Path: /webhooks/telegram
+            Method: POST
+        VoiceBackupPlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/backup-plan
+            Method: POST
+        LivePlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/live-plan
+            Method: GET
+        DemoReset:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/demo/reset
             Method: POST
         WhatsAppWebhook:
           Type: Api

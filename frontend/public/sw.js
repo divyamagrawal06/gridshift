@@ -1,4 +1,4 @@
-const CACHE = 'gridshift-shell-v7';
+const CACHE = 'gridshift-shell-v8';
 const SHELL = ['/', '/manifest.webmanifest', '/data/trustbridge-summary.json', '/data/esmi-summary.json'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
