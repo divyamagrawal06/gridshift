@@ -10,7 +10,7 @@ import { Timeline } from '../features/schedule/Timeline';
 import { DayArches } from '../features/schedule/DayArches';
 import { HourChart } from '../features/data/HourChart';
 import { dateLabel, timeLabel } from '../lib/format';
-import { PageHeader, Section, pageStyles as s } from './Page';
+import { Section, pageStyles as s } from './Page';
 
 let staggerPlayed = false;
 
@@ -23,6 +23,14 @@ export function OverviewView() {
   staggerPlayed = true;
   const index = useMemo(() => Array.from({ length: 24 }, (_, h) => Number(workflow.historical_hourly_risk[h] ?? 0)), [workflow.historical_hourly_risk]);
   const placed = schedule?.placements.filter(p => p.status === 'scheduled' && p.reason !== 'Completed').length ?? 0;
+  const nextUp = useMemo(() => {
+    if (!schedule) return null;
+    const now = Date.now();
+    const upcoming = schedule.placements.filter(p => p.status === 'scheduled' && p.reason !== 'Completed' && p.end && new Date(p.end).getTime() > now)
+      .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())[0];
+    const task = upcoming && workflow.tasks.find(t => t.id === upcoming.task_id);
+    return task && upcoming ? { task, start: upcoming.start, end: upcoming.end } : null;
+  }, [schedule, workflow.tasks]);
   const metrics = [
     { label: 'Tasks today', value: workflow.tasks.length, note: schedule ? `${placed} placed in the plan` : '' },
     { label: 'Need power', value: workflow.tasks.filter(t => t.requires_electricity).length, note: '' },
@@ -30,19 +38,26 @@ export function OverviewView() {
   ];
 
   return <>
-    <PageHeader title="Plan around the power you have." actions={<>
-      <Button icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Add outage</Button>
-      <Button variant="primary" icon={<Sparkles size={16} aria-hidden />} loading={pending === 'optimize'} disabled={!!pending} onClick={() => runOptimize()}>{schedule ? 'Re-optimize' : 'Optimize my day'}</Button>
-    </>}>
-      {dateLabel(workflow.horizon_start)}, {workflow.horizon_hours} hours from {timeLabel(workflow.horizon_start)}.
-    </PageHeader>
+    <section className={s.hero} aria-labelledby="today-heading">
+      <div className={s.heroTop}>
+        <div className={s.heroText}>
+          <p className={s.eyebrow}>{dateLabel(workflow.horizon_start)} · {timeLabel(workflow.horizon_start)} for {workflow.horizon_hours} hours</p>
+          <h1 id="today-heading">Plan around the power you have.</h1>
+          {nextUp ? <p className={s.nextUp}><span>Next up</span><b>{nextUp.task.title}</b>{timeLabel(nextUp.start)} – {timeLabel(nextUp.end)}</p>
+            : <p className={s.heroNote}>{schedule ? 'Everything in today’s plan is done.' : 'Optimize to give every task a time that works around power cuts.'}</p>}
+        </div>
+        <div className={s.heroActions}>
+          <Button variant="primary" className={s.heroPrimary} icon={<Sparkles size={16} aria-hidden />} loading={pending === 'optimize'} disabled={!!pending} onClick={() => runOptimize()}>{schedule ? 'Re-optimize' : 'Optimize my day'}</Button>
+          <Button className={s.heroSecondary} icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Add outage</Button>
+        </div>
+      </div>
+      <dl className={s.heroStats}>{metrics.map((m, i) => <motion.div key={m.label}
+        initial={stagger ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24, delay: stagger ? i * .05 : 0, ease: [.2, .8, .2, 1] }}>
+        <dt>{m.label}</dt><dd>{!restored ? <Skeleton height={36} width={72} /> : <CountUp id={m.label} value={m.value} />}</dd>{m.note && <dd className={s.heroStatNote}>{m.note}</dd>}
+      </motion.div>)}</dl>
+    </section>
 
     <div className={s.archBand}>{restored ? <DayArches workflow={workflow} schedule={schedule} /> : <Skeleton height={56} />}</div>
-
-    <dl className={s.metrics}>{metrics.map((m, i) => <motion.div key={m.label} className={s.metric}
-      initial={stagger ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24, delay: stagger ? i * .05 : 0, ease: [.2, .8, .2, 1] }}>
-      <dt>{m.label}</dt><dd>{!restored ? <Skeleton height={36} width={72} /> : <CountUp id={m.label} value={m.value} />}</dd>{m.note && <dd className={s.metricNote}>{m.note}</dd>}
-    </motion.div>)}</dl>
 
     <div className={s.stack}>
       <Section title={schedule ? 'The plan' : 'Your day, before planning'} id="plan-heading"
