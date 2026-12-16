@@ -1,0 +1,46 @@
+/* Brings the merged BackupCard (PR #3) and UpcomingCuts (PR #5) into the same look as the rest of the site,
+   without editing their files: every rule here only restyles what sits inside the .legacy-ui wrapper.
+   Loaded after merged-components.css, so it wins at equal specificity. */
+
+/* Card: the home page's white card with soft corners */
+.legacy-ui .panel { padding: var(--s-7); border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); box-shadow: none; margin-bottom: 0; }
+.legacy-ui .panel-header { align-items: flex-start; }
+.legacy-ui .panel-header h2,
+.legacy-ui .cuts-card h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-h2); line-height: 1.2; letter-spacing: -0.015em; color: var(--ink); }
+.legacy-ui .panel-header > svg { color: var(--saffron); }
+/* The components write their kicker in capitals; show it as a quiet sentence-case label instead. */
+.legacy-ui .section-kicker { margin-bottom: var(--s-1); font-size: var(--fs-small); font-weight: 600; letter-spacing: 0; text-transform: lowercase; color: var(--ember); }
+.legacy-ui .section-kicker::first-letter { text-transform: uppercase; }
+
+/* Controls: pill buttons and the app's fields */
+.legacy-ui .button { height: 44px; padding: 0 var(--s-5); border-radius: var(--r-pill); font-size: var(--fs-body); font-weight: 600; box-shadow: none; transition: transform var(--dur-fast) var(--ease-out); }
+.legacy-ui .button:hover:not(:disabled) { transform: translateY(-1px); }
+.legacy-ui .button.primary { background: var(--ink); border-color: var(--ink); color: var(--on-accent); }
+.legacy-ui .button.primary:hover { background: var(--accent-hover); }
+.legacy-ui .button.secondary { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+.legacy-ui .button.secondary:hover { border-color: var(--ink); }
+.legacy-ui .text-button { color: var(--link); font-size: var(--fs-small); font-weight: 600; }
+.legacy-ui .form-field { gap: 6px; color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; }
+.legacy-ui .form-field input, .legacy-ui .form-field select { height: 46px; padding: 0 var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font-size: 1rem; }
+.legacy-ui .form-field input:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--ink); }
+.legacy-ui .status-chip { height: 28px; padding: 0 var(--s-3); border-radius: var(--r-pill); font-size: var(--fs-small); background: var(--mist); color: var(--ink-2); border: 1px solid var(--line); }
+.legacy-ui .status-chip.clear { background: var(--marigold-soft); color: var(--on-marigold); border-color: var(--marigold); }
+
+/* Backup power answer: the home page's results block */
+.legacy-ui .backup-form { gap: var(--s-3); margin-top: var(--s-4); }
+.legacy-ui .backup-note, .legacy-ui .backup-empty, .legacy-ui .backup-risk, .legacy-ui .backup-stats span { font-size: var(--fs-small); color: var(--ink-2); }
+.legacy-ui .backup-error { color: var(--danger); }
+.legacy-ui .backup-answer { margin-top: var(--s-5); padding: var(--s-5) var(--s-6); border: 2px solid var(--ink); border-radius: var(--r-lg); background: var(--marigold-soft); }
+.legacy-ui .backup-answer h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: -0.015em; color: var(--ink); }
+.legacy-ui .backup-stats > div { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.legacy-ui .backup-stats b { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; color: var(--ink); }
+
+/* Announced cuts: keep its saffron heatmap, bring the text up to the app's type floor */
+.legacy-ui .cuts-intro, .legacy-ui .cuts-empty, .legacy-ui .cuts-readout, .legacy-ui .cuts-footer,
+.legacy-ui .cuts-list li span, .legacy-ui .cuts-list li strong, .legacy-ui .cuts-days button { font-size: var(--fs-small); }
+.legacy-ui .cuts-note, .legacy-ui .cuts-legend, .legacy-ui .cuts-scroll th,
+.legacy-ui .cuts-scroll thead th small, .legacy-ui .cuts-scroll tbody th { font-size: var(--fs-micro); }
+.legacy-ui .cuts-list li b { font-size: var(--fs-body); }
+.legacy-ui .cuts-readout b { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; }
+.legacy-ui .cuts-days button { border-radius: var(--r-pill); }
+.legacy-ui .cuts-days button[aria-pressed='true'] { background: var(--ink); color: var(--on-accent); border-color: var(--ink); }

@@ -1,0 +1,99 @@
+/* Design tokens. Values follow the home page (src/home.css, PR #4) so the site reads as one product:
+   paper and ink, night for "power off", marigold for "power on", saffron for warmth.
+   frontend/DESIGN.md describes the system; contrast pairs were measured against these hex values. */
+:root {
+  /* Neutrals (home: --gh-paper, --gh-ink, --gh-soft, --gh-line) */
+  --ink: #13201c;
+  --ink-2: #47544f;
+  --ink-3: #5d6964;
+  --paper: #fdfdfb;
+  --mist: #f4f5f1;
+  --surface: #ffffff;
+  --line: #dfe1da;
+  --line-strong: #c9cdc5;
+
+  /* Brand (home: --gh-night, --gh-marigold, --gh-saffron) */
+  --night: #0b2e29;
+  --night-2: #123b35;
+  --on-night: #ffffff;
+  --on-night-2: #d3e0da;
+  --marigold: #ffb01f;
+  --marigold-soft: #fff1d1;
+  --on-marigold: #5a3300;
+  --saffron: #ee6a0c;
+  --ember: #b84300;
+  --forest: var(--night);
+  --forest-2: var(--night-2);
+  --on-forest: var(--on-night);
+  --on-forest-2: var(--on-night-2);
+
+  /* Actions: ink pill buttons like the home page; links and focus in ember */
+  --accent: var(--ink);
+  --accent-hover: #2b3d37;
+  --accent-soft: var(--marigold-soft);
+  --on-accent: #ffffff;
+  --link: var(--ember);
+  --link-hover: #9c3500;
+  --focus: var(--ember);
+
+  /* Semantic status. Home's language: lit (marigold) is power in use, dark (night) is a power cut. */
+  --power-available: #c98500;
+  --power-available-text: var(--on-marigold);
+  --power-available-fill: var(--marigold);
+  --outage-confirmed: var(--night);
+  --outage-confirmed-text: var(--on-night);
+  --outage-confirmed-fill: var(--night);
+  --outage-planned: var(--night);
+  --outage-planned-fill: #e2ebe7;
+  --historical: #2f5a4e;
+  --historical-fill: #e6efeb;
+  --unknown: #8d9893;
+  --unknown-text: var(--ink-3);
+  --unknown-fill: #f1f2ee;
+  --success: #1c7a4d;
+  --danger: #a8321b;
+  --danger-fill: #fbe6e0;
+
+  /* Charts: one emphasised series in the home page's saffron, the rest neutral (validated with the dataviz script). */
+  --chart-us: var(--saffron);
+  --chart-other: #7f8c86;
+  --chart-historical: var(--historical);
+
+  /* Status patterns: a cut is solid night (as on the home page); planned is a looser night stripe; unknown is dotted */
+  --hatch-confirmed: var(--night);
+  --hatch-planned: repeating-linear-gradient(135deg, var(--outage-planned-fill) 0 7px, color-mix(in srgb, var(--night) 22%, var(--outage-planned-fill)) 7px 9px);
+  --dots-unknown: radial-gradient(circle, color-mix(in srgb, var(--unknown) 55%, transparent) 1px, transparent 1.4px) 0 0 / 6px 6px, var(--unknown-fill);
+
+  /* Type (home: Hedvig Letters Serif for headings and big numbers, Anek Latin for everything else) */
+  --font: 'Anek Latin', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --font-display: 'Hedvig Letters Serif', 'Iowan Old Style', Georgia, serif;
+  --fs-display: clamp(2.5rem, 5.3vw, 5rem);
+  --fs-h1: clamp(2rem, 1.4rem + 1.6vw, 2.75rem);
+  --fs-h2: 1.375rem;
+  --fs-h3: 1.0625rem;
+  --fs-body: 1rem;
+  --fs-small: 0.9375rem;
+  --fs-micro: 0.8125rem;
+  --fs-number: 2.25rem;
+
+  /* Space (4px base) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
+  --s-7: 32px; --s-8: 40px; --s-9: 56px; --s-10: 72px; --s-11: 96px;
+
+  /* Radius (home: cards 32px, blocks 14px, buttons and chips pills) */
+  --r-sm: 8px; --r-md: 14px; --r-lg: 24px; --r-xl: 32px; --r-pill: 999px;
+
+  /* Elevation: hairlines by default, one soft shadow for floating things */
+  --shadow-pop: 0 1px 2px rgb(19 32 28 / 0.06), 0 18px 40px -12px rgb(11 46 41 / 0.28);
+
+  /* Motion */
+  --dur-fast: 150ms; --dur-base: 240ms; --dur-slow: 400ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+
+  /* Layout */
+  --content-max: 1200px;
+  --measure: 64ch;
+  --sidebar-w: 248px;
+  --tabbar-h: 64px;
+}
