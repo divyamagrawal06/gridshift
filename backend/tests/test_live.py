@@ -171,7 +171,7 @@ def test_the_browser_may_send_the_pin_header():
 
 def test_every_route_is_in_the_api_gateway_template():
     template = (Path(__file__).resolve().parents[2] / "template.yaml").read_text(encoding="utf-8")
-    listed = set(re.findall(r"Path: (/api/\S+)\s+Method: (\w+)", template))
+    listed = set(re.findall(r"Path: (/\S+)\s+Method: (\w+)", template))
     served = {(path, method.upper()) for path, item in app.openapi()["paths"].items() for method in item}
-    assert served <= listed
+    assert {(path, method) for path, method in served if (path, "ANY") not in listed} <= listed
     assert "X-Demo-Pin" in template and live.MIN_PIN_LENGTH == 8 and "'^$|^.{8,}$'" in template
