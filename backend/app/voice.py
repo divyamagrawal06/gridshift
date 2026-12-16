@@ -7,13 +7,15 @@ Every reply carries a short `say` string for the agent to speak in the caller's 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import functools
 import hmac
 import json
 import math
 import os
 import re
+import threading
 import time
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -41,6 +43,28 @@ DEFAULT_RUN_LIMIT_MINUTES = 240
 BACKUP_BUDGET_SECONDS = 5.0
 
 _memory: dict[str, str] = {}
+_memory_lock = threading.Lock()
+# Default for `_save`: replace whatever is stored.
+_ANY = object()
+
+
+class _Conflict(Exception):
+    """Another call saved the day after this one read it."""
+
+
+def _retry_on_conflict(tries: int) -> Callable:
+    """Phone agents send overlapping tool calls. Redo the whole call from the newer day so neither change is lost."""
+    def wrap(handler: Callable) -> Callable:
+        @functools.wraps(handler)
+        def run(*args, **kwargs):
+            for _ in range(tries):
+                try:
+                    return handler(*args, **kwargs)
+                except _Conflict:
+                    continue
+            return _problem("The plan was changed by another request at the same moment. Nothing was saved for this one. Try again.")
+        return run
+    return wrap
 
 
 def _now() -> datetime:
@@ -185,12 +209,16 @@ def _load(shop_id: str) -> dict | None:
             "schedule": ScheduleResult.model_validate(saved["schedule"]),
             "generator": GeneratorRun.model_validate(saved["generator"]) if saved.get("generator") else None,
             "answer": GeneratorRun.model_validate(saved["answer"]) if saved.get("answer") else None,
-            "action": saved.get("action", "saved"), "revision": saved.get("revision", 0)}
+            "action": saved.get("action", "saved"), "revision": saved.get("revision", 0), "raw": raw}
 
 
 def _save(shop_id: str, workflow: Workflow, schedule: ScheduleResult, action: str = "saved",
-          generator: GeneratorRun | None = None, answer: GeneratorRun | None = None) -> None:
-    """Store the day. `generator` is the run the caller chose; `answer` is the latest one they heard, chosen or not."""
+          generator: GeneratorRun | None = None, answer: GeneratorRun | None = None, *, loaded: Any = _ANY) -> None:
+    """Store the day. `generator` is the run the caller chose; `answer` is the latest one they heard, chosen or not.
+
+    `loaded` is the state this change was worked out from, or None if there was none. If the stored day is no longer
+    that one, nothing is written and `_Conflict` is raised.
+    """
     key = f"voice#{shop_id}"
     raw = json.dumps({"workflow": workflow.model_dump(mode="json"), "schedule": schedule.model_dump(mode="json"),
                       "generator": generator.model_dump(mode="json") if generator else None,
@@ -200,11 +228,22 @@ def _save(shop_id: str, workflow: Workflow, schedule: ScheduleResult, action: st
     try:
         table = _table()
         if table is None:
-            _memory[key] = raw
+            with _memory_lock:
+                if loaded is not _ANY and _memory.get(key) != (loaded["raw"] if loaded else None):
+                    raise _Conflict
+                _memory[key] = raw
         else:
+            # The stored text holds a millisecond revision, so comparing it also covers days saved before this check existed.
+            condition = {} if loaded is _ANY else {
+                "ConditionExpression": "schedule_json = :loaded", "ExpressionAttributeValues": {":loaded": loaded["raw"]}} if loaded else {
+                "ConditionExpression": "attribute_not_exists(request_hash) OR expires_at <= :now", "ExpressionAttributeValues": {":now": int(time.time())}}
             table.put_item(Item={"request_hash": key, "schedule_json": raw,
-                                 "expires_at": int(time.time()) + STATE_TTL_SECONDS})
+                                 "expires_at": int(time.time()) + STATE_TTL_SECONDS}, **condition)
+    except _Conflict:
+        raise
     except Exception as error:
+        if getattr(error, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            raise _Conflict from error
         raise HTTPException(status_code=503, detail="Could not save the day") from error
 
 
@@ -327,9 +366,9 @@ def _with_generator(workflow: Workflow, run: GeneratorRun | None) -> Workflow:
 
 
 def _replan(shop_id: str, workflow: Workflow, now: datetime, notes: list[str], action: str,
-            generator: GeneratorRun | None = None, answer: GeneratorRun | None = None) -> dict:
+            generator: GeneratorRun | None = None, answer: GeneratorRun | None = None, *, loaded: dict | None) -> dict:
     schedule = optimize_schedule(_with_generator(workflow, generator), max_seconds=2.0, slot_minutes=FINE_SLOT_MINUTES)
-    _save(shop_id, workflow, schedule, action, generator, answer)
+    _save(shop_id, workflow, schedule, action, generator, answer, loaded=loaded)
     return _reply(workflow, schedule, now, notes)
 
 
@@ -555,6 +594,7 @@ def linked_job_status(request: LinkedJobStatusRequest,
 
 
 @router.post("/save-day")
+@_retry_on_conflict(3)
 def save_day(request: SaveDayRequest) -> dict:
     """Replace the shop's saved jobs and plan them."""
     now = _now()
@@ -582,10 +622,11 @@ def save_day(request: SaveDayRequest) -> dict:
     except (ValidationError, ValueError) as error:
         detail = error.errors()[0]["msg"] if isinstance(error, ValidationError) else str(error)
         return _problem(f"That list could not be planned: {detail}.")
-    return _replan(request.shop_id, workflow, now, [f"Saved {len(tasks)} jobs."], "day_saved", generator)
+    return _replan(request.shop_id, workflow, now, [f"Saved {len(tasks)} jobs."], "day_saved", generator, loaded=previous)
 
 
 @router.post("/plan")
+@_retry_on_conflict(3)
 def get_plan(request: ShopRequest) -> dict:
     """Answer "what's next?" from the current time."""
     now = _now()
@@ -601,10 +642,11 @@ def get_plan(request: ShopRequest) -> dict:
             notes.append(_run_note(state["generator"], now))
     elif cut and cut.source == "estimate":
         notes.append("The expected end of the power cut has passed. Ask if the power is back.")
-    return _replan(request.shop_id, workflow, now, notes, "plan_checked", state["generator"], state["answer"])
+    return _replan(request.shop_id, workflow, now, notes, "plan_checked", state["generator"], state["answer"], loaded=state)
 
 
 @router.post("/power-cut")
+@_retry_on_conflict(3)
 def power_cut(request: PowerCutRequest) -> dict:
     """Power just went, or the caller has a better idea of when it returns."""
     now = _now()
@@ -629,7 +671,7 @@ def power_cut(request: PowerCutRequest) -> dict:
     note = (f"Planning for power to return at about {_clock(cut.end)}." if expected else
             f"Return time is unknown, so this plan guesses about {minutes} minutes, until {_clock(cut.end)}. "
             "That is the typical length of an unplanned cut in Delhi records, not a forecast.")
-    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + [note, *notes], "power_cut", generator)
+    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + [note, *notes], "power_cut", generator, loaded=state)
 
 
 def _rupees(value: float) -> str:
@@ -674,6 +716,7 @@ def _generator_advice(workflow: Workflow, run: GeneratorRun, outcome: str, newly
 
 
 @router.post("/backup-plan")
+@_retry_on_conflict(2)  # Each try may solve for 5 seconds.
 def backup_plan(request: BackupPlanRequest) -> dict:
     """Answer "should I run the generator?", and save the run if the caller wants it."""
     now = _now()
@@ -711,10 +754,10 @@ def backup_plan(request: BackupPlanRequest) -> dict:
     notes = _assumed_note(assumed) + _generator_advice(workflow, run, result.outcome, result.newly_at_risk_task_ids, running, run_it, now)
     if not run_it:
         # Only a question: the plan in use stays as it was.
-        _save(request.shop_id, state["workflow"], state["schedule"], "generator_checked", chosen, run)
+        _save(request.shop_id, state["workflow"], state["schedule"], "generator_checked", chosen, run, loaded=state)
         reply = {"ok": True, "say": " ".join(notes)}
     else:
-        _save(request.shop_id, workflow, result.schedule_with_backup, "generator_saved" if window else "generator_not_needed", run if window else None, run)
+        _save(request.shop_id, workflow, result.schedule_with_backup, "generator_saved" if window else "generator_not_needed", run if window else None, run, loaded=state)
         reply = _reply(workflow, result.schedule_with_backup, now, notes)
     titles = {task.id: task.title for task in workflow.tasks}
     return {**reply, "recommended": window is not None, "saved_to_plan": run.chosen, "shortest_proven": run.proven and window is not None,
@@ -724,6 +767,7 @@ def backup_plan(request: BackupPlanRequest) -> dict:
 
 
 @router.post("/power-back")
+@_retry_on_conflict(3)
 def power_back(request: ShopRequest) -> dict:
     now = _now()
     state = _load(request.shop_id)
@@ -733,10 +777,11 @@ def power_back(request: ShopRequest) -> dict:
     workflow = workflow.model_copy(update={"outages": [item for item in workflow.outages if item.id != CUT_ID]})
     generator = state["generator"]
     notes = ["Power is back."] + (["The generator can be switched off."] if generator and generator.start <= now < generator.end else [])
-    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + notes, "power_back")
+    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + notes, "power_back", loaded=state)
 
 
 @router.post("/job-status")
+@_retry_on_conflict(3)
 def job_status(request: JobStatusRequest) -> dict:
     """Mark a job finished, or correct one the plan assumed was finished."""
     now = _now()
@@ -752,4 +797,4 @@ def job_status(request: JobStatusRequest) -> dict:
                                                      for item in workflow.tasks]})
     note = f"{task.title} is marked {'finished' if request.done else 'not done, so it starts from the beginning'}."
     return _replan(request.shop_id, workflow, now, _assumed_note([title for title in assumed if title != task.title]) + [note],
-                   "job_done" if request.done else "job_not_done", _unproven(state["generator"]))
+                   "job_done" if request.done else "job_not_done", _unproven(state["generator"]), loaded=state)
