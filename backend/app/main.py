@@ -162,7 +162,7 @@ def reschedule(payload: dict[str, Any]) -> dict:
 
 
 app.include_router(voice_router)
+
 app.include_router(calls_router)
 app.include_router(notices_router)
-
 handler = with_tasks(Mangum(app, lifespan="off"))

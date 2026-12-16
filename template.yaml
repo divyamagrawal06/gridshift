@@ -15,11 +15,6 @@ Parameters:
     Type: String
     Default: '*'
     Description: Browser origin allowed to call the API (e.g. https://main.<appid>.amplifyapp.com). Use '*' only for local testing.
-  VoiceToolToken:
-    Type: String
-    NoEcho: true
-    Default: ''
-    Description: Shared secret the phone voice agent sends as a bearer token. Leave empty to keep the voice tools off.
   EveningCallSchedule:
     Type: String
     Default: DISABLED
@@ -29,6 +24,11 @@ Parameters:
     Type: String
     Default: Sector 20, Rohini
     Description: Area to look for in the announced cuts, as a sector number and place name.
+  VoiceToolToken:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Shared secret the phone voice agent sends as a bearer token. Leave empty to keep the voice tools off.
 
 Resources:
   GridShiftLogGroup:
@@ -75,6 +75,27 @@ Resources:
         AllowMethods: "'GET,POST,OPTIONS'"
         AllowHeaders: "'Content-Type'"
         AllowOrigin: !Sub "'${AllowedOrigin}'"
+
+  EveningCallRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Evening-before phone call about tomorrow's announced cut. 13:30 UTC is 7 PM in India.
+      ScheduleExpression: cron(30 13 * * ? *)
+      State: !Ref EveningCallSchedule
+      Targets:
+        - Id: call-ahead
+          Arn: !GetAtt GridShiftFunction.Arn
+          Input: '{"gridshift_task": "call-ahead"}'
+          RetryPolicy:
+            MaximumRetryAttempts: 0
+
+  EveningCallPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref GridShiftFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt EveningCallRule.Arn
 
   GridShiftFunction:
     Type: AWS::Serverless::Function
@@ -131,6 +152,23 @@ Resources:
             RestApiId: !Ref GridShiftApi
             Path: /api/data-summary
             Method: GET
+        VoiceCallAhead:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/call-ahead
+            Method: POST
+        UpcomingCuts:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/upcoming-cuts
+            Method: GET
+        RefreshCutNotices:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+            Input: '{"gridshift_task": "refresh-notices"}'
         Optimize:
           Type: Api
           Properties:
@@ -179,44 +217,6 @@ Resources:
             RestApiId: !Ref GridShiftApi
             Path: /api/voice/job-status
             Method: POST
-        VoiceCallAhead:
-          Type: Api
-          Properties:
-            RestApiId: !Ref GridShiftApi
-            Path: /api/voice/call-ahead
-            Method: POST
-        UpcomingCuts:
-          Type: Api
-          Properties:
-            RestApiId: !Ref GridShiftApi
-            Path: /api/upcoming-cuts
-            Method: GET
-        RefreshCutNotices:
-          Type: Schedule
-          Properties:
-            Schedule: rate(1 hour)
-            Input: '{"gridshift_task": "refresh-notices"}'
-
-  EveningCallRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Description: Evening-before phone call about tomorrow's announced cut. 13:30 UTC is 7 PM in India.
-      ScheduleExpression: cron(30 13 * * ? *)
-      State: !Ref EveningCallSchedule
-      Targets:
-        - Id: call-ahead
-          Arn: !GetAtt GridShiftFunction.Arn
-          Input: '{"gridshift_task": "call-ahead"}'
-          RetryPolicy:
-            MaximumRetryAttempts: 0
-
-  EveningCallPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      Action: lambda:InvokeFunction
-      FunctionName: !Ref GridShiftFunction
-      Principal: events.amazonaws.com
-      SourceArn: !GetAtt EveningCallRule.Arn
 
 Outputs:
   ApiBaseUrl:
