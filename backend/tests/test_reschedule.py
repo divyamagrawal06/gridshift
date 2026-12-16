@@ -24,3 +24,17 @@ def test_reschedule_keeps_checkpointed_progress_and_places_non_electric_work_dur
     placements = {p.task_id: p for p in schedule.placements}
     assert placements["calls"].start < outage.end
     assert placements["press"].start >= outage.end
+
+
+def test_reschedule_does_not_repeat_finished_work_and_keeps_local_time():
+    start = datetime.fromisoformat("2026-11-30T08:00:00+05:30")
+    workflow = validate_workflow({"horizon_start": start.isoformat(), "horizon_hours": 6, "tasks": [
+        {"id": "cut", "title": "Cut cloth", "duration_minutes": 40, "deadline": (start + timedelta(hours=1)).isoformat(), "priority": 3, "resources": ["person"], "checkpoint_minutes": 30},
+        {"id": "sew", "title": "Sew", "duration_minutes": 60, "dependencies": ["cut"], "deadline": (start + timedelta(hours=4)).isoformat(), "priority": 3, "resources": ["person"], "requires_electricity": True, "checkpoint_minutes": 30}]})
+    current = optimize_schedule(workflow)
+    # Browsers send UTC timestamps.
+    outage = OutageWindow(id="cut", start="2026-11-30T03:30:00Z", end="2026-11-30T04:30:00Z", status="confirmed")
+    revised, schedule = reschedule_for_outage(workflow, current, outage)
+    assert {task.id: task.completed_minutes for task in revised.tasks} == {"cut": 40, "sew": 0}
+    assert revised.horizon_start.isoformat() == "2026-11-30T09:00:00+05:30"
+    assert next(p for p in schedule.placements if p.task_id == "sew").start == outage.end

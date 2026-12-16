@@ -1,25 +1,34 @@
 from datetime import datetime
 
-from .models import OutageWindow, ScheduleResult, Workflow
+from .models import OutageWindow, ScheduleResult, Task, Workflow
 from .scheduler import optimize_schedule
 
 
-def reschedule_for_outage(workflow: Workflow, current: ScheduleResult, outage: OutageWindow) -> tuple[Workflow, ScheduleResult]:
-    """Replan at an outage start, retaining only completed checkpoint work."""
-    task_map = {task.id: task for task in workflow.tasks}
-    updates: dict[str, int] = {}
+def progress_at_cut(tasks: list[Task], current: ScheduleResult, instant: datetime) -> dict[str, tuple[int, int]]:
+    """Return (kept, lost) minutes for tasks the current schedule started before power failed at ``instant``."""
     placements = {placement.task_id: placement for placement in current.placements}
-    for task in workflow.tasks:
+    progress: dict[str, tuple[int, int]] = {}
+    for task in tasks:
         placement = placements.get(task.id)
-        if not placement or placement.status != "scheduled" or not (placement.start < outage.start < placement.end):
+        if not placement or placement.status != "scheduled" or placement.start >= instant:
             continue
-        worked = max(0, int((outage.start - placement.start).total_seconds() // 60))
-        total_progress = task.completed_minutes + worked
+        worked = int((instant - placement.start).total_seconds() // 60)
+        total = min(task.duration_minutes, task.completed_minutes + worked)
+        if total >= task.duration_minutes or placement.end <= instant:
+            progress[task.id] = (task.duration_minutes, 0)
+            continue
         # Checkpointed units survive a power loss; uncheckpointed work is replayed.
-        durable = (max(task.completed_minutes, (total_progress // task.checkpoint_minutes) * task.checkpoint_minutes)
-                   if task.requires_electricity else total_progress)
-        updates[task.id] = min(task.duration_minutes, durable)
-    revised_tasks = [task.model_copy(update={"completed_minutes": updates.get(task.id, task.completed_minutes)}) for task in task_map.values()]
+        kept = max(task.completed_minutes, (total // task.checkpoint_minutes) * task.checkpoint_minutes) if task.requires_electricity else total
+        progress[task.id] = (kept, total - kept)
+    return progress
+
+
+def reschedule_for_outage(workflow: Workflow, current: ScheduleResult, outage: OutageWindow) -> tuple[Workflow, ScheduleResult]:
+    """Replan at an outage start, retaining finished tasks and completed checkpoint work."""
+    # Keep the workspace's UTC offset: browsers send outage times in UTC, and hour-of-day risk is local.
+    instant = max(outage.start, workflow.horizon_start).astimezone(workflow.horizon_start.tzinfo)
+    progress = progress_at_cut(workflow.tasks, current, instant)
+    revised_tasks = [task.model_copy(update={"completed_minutes": progress[task.id][0]}) if task.id in progress else task for task in workflow.tasks]
     revised_outages = [item for item in workflow.outages if item.id != outage.id] + [outage]
-    replanned_input = workflow.model_copy(update={"horizon_start": outage.start, "tasks": revised_tasks, "outages": revised_outages})
+    replanned_input = workflow.model_copy(update={"horizon_start": instant, "tasks": revised_tasks, "outages": revised_outages})
     return replanned_input, optimize_schedule(replanned_input)

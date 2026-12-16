@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+from app import evaluation
 from app.evaluation import evaluate_scenario
 from app.validation import validate_workflow
 
@@ -40,3 +41,43 @@ def test_evaluation_counts_only_work_since_last_checkpoint_as_lost():
     optimized = next(row for row in result["policies"] if row["policy"] == "GridShift CP-SAT")
     assert optimized["lost_work_minutes"] == 15
     assert optimized["idle_minutes"] == 30
+
+
+def scenario(tasks, outages=()):
+    start = datetime.fromisoformat("2026-11-30T08:00:00+05:30")
+    defaults = {"priority": 3, "resources": ["person"], "checkpoint_minutes": 15}
+    return validate_workflow({"horizon_start": start.isoformat(), "horizon_hours": 8,
+        "tasks": [{"id": name, "title": name, "duration_minutes": duration, "deadline": (start + timedelta(minutes=due)).isoformat(), **defaults, **extra} for name, duration, due, extra in tasks],
+        "outages": [{"id": f"cut-{index}", "start": (start + timedelta(minutes=low)).isoformat(), "end": (start + timedelta(minutes=high)).isoformat(), "status": "confirmed"} for index, (low, high) in enumerate(outages)]})
+
+
+def gridshift(workflow):
+    return next(row for row in evaluate_scenario(workflow)["policies"] if row["policy"] == "GridShift CP-SAT")
+
+
+def test_gridshift_runs_tasks_in_planned_order_not_input_order():
+    row = gridshift(scenario([("later", 60, 480, {}), ("urgent", 30, 30, {})]))
+    assert row["deadline_violations"] == 0
+
+
+def test_gridshift_replans_when_a_cut_begins():
+    tasks = [("sew", 90, 300, {"requires_electricity": True}), ("buttons", 60, 150, {})]
+    row = gridshift(scenario(tasks, [(30, 150)]))
+    assert row["deadline_violations"] == 0 and row["idle_minutes"] == 60
+
+
+def test_planning_never_receives_a_cut_before_it_begins(monkeypatch):
+    seen = []
+    real = evaluation.optimize_schedule
+
+    def record(workflow, *args):
+        seen.append((workflow.horizon_start, [item.start for item in workflow.outages]))
+        return real(workflow, *args)
+
+    monkeypatch.setattr(evaluation, "optimize_schedule", record)
+    workflow = scenario([("sew", 120, 400, {"requires_electricity": True})], [(30, 90), (200, 260)])
+    result = evaluate_scenario(workflow)
+    assert [len(outages) for _, outages in seen] == [0, 1, 1]
+    assert all(begins <= now for now, outages in seen for begins in outages)
+    assert "none sees an outage before it begins" in result["scenario_description"]
+    assert "GridShift replans" in result["scenario_description"]
