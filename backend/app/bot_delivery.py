@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .bots import _send
+from .bots import _deliver_reply
 
 
 def handler(event: dict[str, Any], _context: Any) -> dict[str, list[dict[str, str]]]:
@@ -13,7 +13,7 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, list[dict[str, st
     for record in event.get("Records", []):
         try:
             item = json.loads(record["body"])
-            _send(item["channel"], item["user_id"], item["text"])
+            _deliver_reply(item)
         except Exception:
             failures.append({"itemIdentifier": record["messageId"]})
     return {"batchItemFailures": failures}
