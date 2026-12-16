@@ -76,13 +76,12 @@ def _row(workflow: Workflow, policy: str, finishes: dict[str, datetime], lost_wo
 def _simulate(workflow: Workflow, policy: str, outages: list[OutageWindow]) -> dict:
     """Run a fixed-order dispatch rule: each task starts once its dependencies and resources are free."""
     horizon_end = workflow.horizon_start + timedelta(hours=workflow.horizon_hours)
-    ends: dict[str, datetime] = {}
-    finishes: dict[str, datetime] = {}
+    finishes = {task.id: workflow.horizon_start for task in workflow.tasks if task.completed_minutes >= task.duration_minutes}
+    ends = dict(finishes)
     resource_ready: dict[str, datetime] = {}
     lost_work = idle_time = 0
     for task in _task_order(workflow.tasks, policy, workflow.horizon_start):
-        if task.completed_minutes >= task.duration_minutes:
-            ends[task.id] = finishes[task.id] = workflow.horizon_start
+        if task.id in finishes:
             continue
         ready = max([workflow.horizon_start, *(ends[dep] for dep in task.dependencies), *(resource_ready.get(name, workflow.horizon_start) for name in task.resources)])
         finish, lost, idle, complete = _run_task(task, ready, outages, horizon_end)

@@ -81,3 +81,9 @@ def test_planning_never_receives_a_cut_before_it_begins(monkeypatch):
     assert all(begins <= now for now, outages in seen for begins in outages)
     assert "none sees an outage before it begins" in result["scenario_description"]
     assert "GridShift replans" in result["scenario_description"]
+
+
+def test_finished_dependency_may_come_after_its_dependent_in_a_policy_order():
+    workflow = scenario([("done", 60, 480, {"completed_minutes": 60, "priority": 1}), ("next", 15, 60, {"priority": 5, "dependencies": ["done"]})])
+    result = evaluate_scenario(workflow)
+    assert all(row["completed_tasks"] == 2 and row["deadline_violations"] == 0 for row in result["policies"])
