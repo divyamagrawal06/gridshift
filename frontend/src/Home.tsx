@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, CalendarClock, House, ListChecks, PlugZap, Shuffle, TimerOff, TrendingDown, Zap } from 'lucide-react';
+import { Logo } from './components/Logo';
 import './home.css';
 
 const PLANNER_HASH = '#planner';
@@ -134,7 +135,7 @@ const steps = [
 export default function Home() {
   return <div className="gh" id="home">
     <header className="gh-header gh-wrap">
-      <a className="gh-brand" href="#home"><span><Zap size={20} fill="currentColor" aria-hidden="true" /></span>GridShift</a>
+      <a className="gh-brand" href="#home" aria-label="GridShift home"><Logo size={40} /></a>
       <nav aria-label="Page sections"><a href="#problem">The problem</a><a href="#replan">Replanning</a><a href="#how">How it works</a></nav>
       <a className="gh-button gh-button-small" href={PLANNER_HASH}>Open planner</a>
     </header>
@@ -177,6 +178,6 @@ export default function Home() {
       </section>
     </main>
 
-    <footer className="gh-footer gh-wrap"><p>GridShift</p><p>Planning runs on AWS.</p><a href={PLANNER_HASH}>Open the planner</a></footer>
+    <footer className="gh-footer gh-wrap"><Logo size={30} /><p>Planning runs on AWS.</p><a href={PLANNER_HASH}>Open the planner</a></footer>
   </div>;
 }

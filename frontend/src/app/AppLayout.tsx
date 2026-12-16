@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { motion } from 'motion/react';
 import { SmoothNavLink } from '../lib/viewTransition';
-import { Activity, CircleHelp, Clock3, GitBranch, LayoutGrid, Layers3 } from 'lucide-react';
+import { CalendarClock, ChartColumn, CircleHelp, Database, House, LayoutDashboard, Plus, Workflow } from 'lucide-react';
 import { useWorkspace } from './workspace';
 import { HowWeKnow } from './HowWeKnow';
 import { OutageForm, TaskForm } from './Forms';
@@ -13,11 +13,11 @@ import { PHONE, useMedia } from '../lib/useMedia';
 import styles from './AppLayout.module.css';
 
 const NAV = [
-  { to: '/app', label: 'Overview', icon: LayoutGrid, end: true },
-  { to: '/app/workflow', label: 'Workflow', icon: GitBranch },
-  { to: '/app/schedule', label: 'Schedule', icon: Clock3 },
-  { to: '/app/evaluation', label: 'Evaluation', icon: Activity },
-  { to: '/app/data', label: 'Data', icon: Layers3 },
+  { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/app/workflow', label: 'Workflow', icon: Workflow },
+  { to: '/app/schedule', label: 'Schedule', icon: CalendarClock },
+  { to: '/app/evaluation', label: 'Evaluation', icon: ChartColumn },
+  { to: '/app/data', label: 'Data', icon: Database },
 ];
 
 type Ui = { openTask: () => void; openOutage: () => void; openHowWeKnow: () => void };
@@ -47,15 +47,17 @@ export function AppLayout() {
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
         <Link to="/" className={styles.brand} aria-label="GridShift"><Logo inverse /></Link>
+        <button type="button" className={styles.newTask} onClick={ui.openTask}><Plus size={18} aria-hidden />New task</button>
         <nav aria-label="App">
+          <p className={styles.navHeading}>Planner</p>
           <ul className={styles.nav}>{NAV.map(item => <li key={item.to}><SmoothNavLink to={item.to} end={item.end} className={styles.navLink}>
-            {isActive(item) && pill('nav-pill')}<item.icon size={18} aria-hidden />{item.label}
+            {isActive(item) && pill('nav-pill')}<span className={styles.navIcon}><item.icon size={17} aria-hidden /></span>{item.label}
             {item.label === 'Schedule' && scheduled ? <span className={styles.badge}>{scheduled}<span className="visually-hidden"> tasks placed</span></span> : null}
           </SmoothNavLink></li>)}</ul>
         </nav>
         <div className={styles.sidebarFoot}>
-          {!phone && <HomeLink />}
-          <button type="button" className={styles.howButton} onClick={ui.openHowWeKnow}><CircleHelp size={18} aria-hidden />How we know</button>
+          <Link to="/" className={styles.footLink}><span className={styles.navIcon}><House size={17} aria-hidden /></span>Back to home</Link>
+          <button type="button" className={styles.footLink} onClick={ui.openHowWeKnow}><span className={styles.navIcon}><CircleHelp size={17} aria-hidden /></span>How we know</button>
         </div>
       </aside>
 

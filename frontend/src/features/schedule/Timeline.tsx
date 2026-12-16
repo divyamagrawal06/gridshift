@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LayoutGroup, motion } from 'motion/react';
-import { Zap, Check, CircleSlash } from 'lucide-react';
+import { Zap, Check } from 'lucide-react';
 import type { Schedule, Workflow } from '../../types';
 import { durationLabel, hourLabel, timeLabel } from '../../lib/format';
 import { hourTicks, nowPosition, outageBands, pct, timelineRows, type TimelineRow } from './timelineModel';
@@ -26,10 +26,16 @@ function detail(row: TimelineRow) {
   return `${left} · not scheduled yet`;
 }
 
-const barText = (row: TimelineRow) => row.state === 'preview' ? durationLabel(row.task.duration_minutes) : `${timeLabel(row.start)} – ${timeLabel(row.end)}`;
+const barText = (row: TimelineRow) => row.state === 'preview' ? durationLabel(row.task.duration_minutes) : rangeLabel(row.start, row.end);
 
-/** Bars wider than this share of the day also show their time inside. */
-const ROOMY = 22;
+/** Each hour gets this many pixels, so a 30-minute task is wide enough to hold its time. The grid scrolls sideways if needed. */
+const HOUR_PX = 200;
+/** Compact range: "10:00 – 10:30 am", keeping am/pm on the start only when the two differ. */
+function rangeLabel(start: number, end: number) {
+  const a = timeLabel(start), b = timeLabel(end);
+  const [aTime, aPeriod] = a.split(' '), [, bPeriod] = b.split(' ');
+  return aPeriod === bPeriod ? `${aTime} – ${b}` : `${a} – ${b}`;
+}
 
 /** The day as a time grid: hours across, one row per task, power cuts as shaded columns. */
 export function Timeline({ workflow, schedule, backup = null }: { workflow: Workflow; schedule: Schedule | null; backup?: BackupRun | null }) {
@@ -39,8 +45,15 @@ export function Timeline({ workflow, schedule, backup = null }: { workflow: Work
   const now = nowPosition(workflow, useNow());
   const backupBand = backup ? { left: pct(workflow, new Date(backup.start).getTime()), right: pct(workflow, new Date(backup.end).getTime()) } : null;
 
+  const trackPx = workflow.horizon_hours * HOUR_PX;
+  /** Whether the bar's own text fits inside it, measured in pixels at this scale. */
+  const room = (row: TimelineRow) => (row.width / 100) * trackPx - (row.task.requires_electricity ? 40 : 22);
+  const fits = (row: TimelineRow) => room(row) >= barText(row).length * 7.4;
+  /** Too narrow for one line: try the range on two lines ("8:00 –" over "8:30 am"). */
+  const stacks = (row: TimelineRow) => row.state === 'scheduled' && Math.max(...barText(row).split(' – ').map(part => part.length + 2)) * 7.4 <= (row.width / 100) * trackPx - 22;
+
   return <div className={styles.scroller}>
-    <div className={styles.gantt}>
+    <div className={styles.gantt} style={{ '--track-w': `${trackPx}px` } as React.CSSProperties}>
       <div className={styles.axisRow} aria-hidden>
         <span />
         <div className={styles.axis}>{ticks.map(t => <span key={t.at} data-edge={t.left < 2 ? 'start' : t.left > 98 ? 'end' : undefined} style={{ left: `${t.left}%` }}>{hourLabel(t.at)}</span>)}</div>
@@ -52,7 +65,7 @@ export function Timeline({ workflow, schedule, backup = null }: { workflow: Work
           {!bands.length && !backup && <span className={styles.railEmpty}>No power cuts added</span>}
           {bands.map(b => <motion.span key={b.outage.id} className={styles.railBand} data-status={b.outage.status} style={{ left: `${b.left}%`, width: `${b.width}%` }}
             initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3 }}>
-            {b.outage.status === 'planned' && 'Planned '}{timeLabel(b.outage.start)} – {timeLabel(b.outage.end)}
+            {b.outage.status === 'planned' && 'Planned '}{rangeLabel(new Date(b.outage.start).getTime(), new Date(b.outage.end).getTime())}
           </motion.span>)}
           {backup && backupBand && <span className={styles.railBand} data-status="backup" style={{ left: `${backupBand.left}%`, width: `${backupBand.right - backupBand.left}%` }}>
             {backup.label} on {timeLabel(backup.start)} – {timeLabel(backup.end)}
@@ -79,15 +92,13 @@ export function Timeline({ workflow, schedule, backup = null }: { workflow: Work
                 <span className={styles.labelText}><b>{row.task.title}</b><small>{detail(row)}</small></span>
               </div>
               <div className={styles.track}>
-                {row.state === 'done' && <span className={styles.chip}><Check size={13} aria-hidden />Done</span>}
-                {row.state === 'unscheduled' && <span className={styles.chip} data-bad><CircleSlash size={13} aria-hidden />Not placed</span>}
                 {(row.state === 'scheduled' || row.state === 'preview') && <motion.span layout transition={reflow} aria-hidden
                   className={styles.bar} data-power={row.task.requires_electricity} data-preview={row.state === 'preview'}
                   style={{ left: `${row.left}%`, width: `${row.width}%` }}>
-                  {row.task.requires_electricity && <Zap size={13} aria-hidden />}
-                  {row.width >= ROOMY && <span>{barText(row)}</span>}
+                  {row.task.requires_electricity && (fits(row) || !stacks(row)) && <Zap size={13} aria-hidden />}
+                  {fits(row) ? <span>{barText(row)}</span> : stacks(row) ? <span className={styles.stacked}>{barText(row).split(' – ').map((part, i) => <span key={i}>{i === 0 ? `${part} –` : part}</span>)}</span> : null}
                 </motion.span>}
-                {(row.state === 'scheduled' || row.state === 'preview') && row.width < ROOMY && <span aria-hidden className={styles.outside}
+                {(row.state === 'scheduled' || row.state === 'preview') && !fits(row) && !stacks(row) && <span aria-hidden className={styles.outside}
                   data-flip={row.left + row.width > 75} style={row.left + row.width > 75 ? { right: `calc(${100 - row.left}% + 8px)` } : { left: `calc(${row.left + row.width}% + 8px)` }}>{barText(row)}</span>}
               </div>
             </motion.li>)}

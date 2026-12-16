@@ -1,6 +1,8 @@
 .scroller { overflow-x: auto; }
-.gantt { --label-w: 250px; --row-h: 60px; position: relative; min-width: 720px; }
-.axisRow, .railRow, .grid, .row { display: grid; grid-template-columns: var(--label-w) 1fr; }
+.gantt { --label-w: 260px; --row-h: 72px; position: relative; width: max-content; min-width: 100%; }
+.axisRow, .railRow, .grid, .row { display: grid; grid-template-columns: var(--label-w) minmax(var(--track-w), 1fr); }
+/* The task names stay in view while the hours scroll sideways. */
+.label, .railLabel, .axisRow > span:first-child { position: sticky; left: 0; z-index: 4; background: var(--surface); }
 
 .axis { position: relative; height: 26px; }
 .axis span {
@@ -12,8 +14,8 @@
 
 /* Power rail: cuts as labelled dark blocks above the grid. */
 .railRow { align-items: center; margin-bottom: var(--s-2); }
-.railLabel { font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); }
-.rail { position: relative; height: 34px; border-radius: var(--r-md); background: var(--mist); box-shadow: inset 0 0 0 1px var(--line); }
+.railLabel { align-self: stretch; display: flex; align-items: center; font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); }
+.rail { position: relative; height: 38px; border-radius: var(--r-md); background: var(--mist); box-shadow: inset 0 0 0 1px var(--line); }
 .railEmpty { position: absolute; inset: 0; display: flex; align-items: center; padding-left: var(--s-3); font-size: var(--fs-small); color: var(--ink-3); }
 .railBand {
   position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
@@ -55,8 +57,10 @@
 .bar[data-power='true'] { background: var(--marigold); color: var(--on-marigold); }
 .bar[data-preview='true'] { border-style: dashed; border-color: var(--ink-3); }
 .bar span { overflow: hidden; text-overflow: ellipsis; }
+.bar .stacked { display: grid; line-height: 1.15; text-align: center; font-size: var(--fs-micro); }
 .outside { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; z-index: 2; font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chip { position: absolute; top: 50%; left: 8px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-small); font-weight: 600; color: var(--success); }
 .chip[data-bad] { color: var(--danger); }
 
-@media (max-width: 1100px) { .gantt { --label-w: 230px; } }
+@media (max-width: 1100px) { .gantt { --label-w: 220px; } }
+.scroller { padding-bottom: var(--s-2); scrollbar-color: var(--line-strong) transparent; }
