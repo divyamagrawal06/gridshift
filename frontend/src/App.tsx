@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Papa from 'papaparse';
+import Home, { HomeLink, useHome } from './Home';
 import { Activity, ArrowDownRight, ArrowRight, Bell, Bolt, Check, ChevronDown, CircleHelp, Clock3, CloudOff, CloudUpload, FileClock, FilePlus2, GitBranch, Grid2X2, Info, Layers3, ListChecks, Menu, MoreHorizontal, Plus, RefreshCw, Search, Settings2, ShieldAlert, Sparkles, Upload, Wifi, X } from 'lucide-react';
 import { dataSummary, evaluate, health, optimize, reschedule } from './api';
 import { loadWorkspace, saveWorkspace } from './storage';
@@ -50,6 +51,7 @@ export default function App() {
   const [showOutage, setShowOutage] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [query, setQuery] = useState('');
+  const onHome = useHome();
 
   useEffect(() => {
     loadWorkspace().then(saved => {
@@ -129,6 +131,8 @@ export default function App() {
   const riskByHour = useMemo(() => Array.from({ length: 24 }, (_, hour) => Number(workflow.historical_hourly_risk[hour] ?? 0)), [workflow.historical_hourly_risk]);
   const displayedTitle = nav.find(item => item.id === view)?.label ?? 'Overview';
 
+  if (onHome) return <Home />;
+
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="brand"><div className="brand-mark"><Bolt size={20} fill="currentColor" /></div><div><b>gridshift</b><span>POWER-AWARE WORK</span></div><button className="mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button></div>
@@ -138,7 +142,7 @@ export default function App() {
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={21} /></button><div className="breadcrumbs"><span>Workspace</span><ArrowRight size={14} /><b>{displayedTitle}</b></div><div className="topbar-actions"><div className={`connection-pill ${apiStatus}`}><span />{apiStatus === 'online' ? 'Live scheduler' : apiStatus === 'checking' ? 'Checking connection' : 'Offline mode'}</div><button className="icon-button" aria-label="Help"><CircleHelp size={19} /></button><button className="icon-button notification" aria-label="Notifications"><Bell size={19} /><i /></button><div className="top-avatar">AS</div></div></header>
+      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={21} /></button><HomeLink /><div className="breadcrumbs"><span>Workspace</span><ArrowRight size={14} /><b>{displayedTitle}</b></div><div className="topbar-actions"><div className={`connection-pill ${apiStatus}`}><span />{apiStatus === 'online' ? 'Live scheduler' : apiStatus === 'checking' ? 'Checking connection' : 'Offline mode'}</div><button className="icon-button" aria-label="Help"><CircleHelp size={19} /></button><button className="icon-button notification" aria-label="Notifications"><Bell size={19} /><i /></button><div className="top-avatar">AS</div></div></header>
 
       <div className="content-wrap">
         {message && <div className="toast" role="status"><Info size={16} />{message}<button onClick={() => setMessage('')} aria-label="Dismiss"><X size={15} /></button></div>}
