@@ -42,8 +42,9 @@ class ScheduleModel:
 
     ``completion``, ``on_time`` and ``lateness`` decide which work gets done and when it is due.
     The soft tiers only separate schedules that are equal on all of those, so they can never buy a
-    missed deadline: least ``exposure`` (historical risk and advisory planned cuts), then electric
-    work early while the grid is on, then everything else early.
+    missed deadline: least ``exposure`` to advisory planned cuts, then electric work early while the
+    grid is on, then lower historical ``risk``, then everything else early. Old outage counts are not a
+    forecast, so waiting for a calmer hour must not use up time while there is power.
     """
     workflow: Workflow
     slot_count: int
@@ -53,10 +54,12 @@ class ScheduleModel:
     on_time: list = field(default_factory=list)
     lateness: list = field(default_factory=list)
     exposure: list = field(default_factory=list)
+    risk: list = field(default_factory=list)
     electric_starts: list = field(default_factory=list)
     starts: list = field(default_factory=list)
     on_time_max: int = 0
     lateness_max: int = 0
+    risk_max: int = 0
 
     def primary(self):
         """Completion, then on-time work, then lateness. Weights come from each lower tier's upper bound."""
@@ -66,9 +69,11 @@ class ScheduleModel:
 
     def soft(self):
         starts_max = len(self.starts) * self.slot_count
-        electric_weight = starts_max + 1
-        exposure_weight = electric_weight * len(self.electric_starts) * self.slot_count + starts_max + 1
-        return exposure_weight * sum(self.exposure) + electric_weight * sum(self.electric_starts) + sum(self.starts)
+        risk_weight = starts_max + 1
+        electric_weight = risk_weight * self.risk_max + starts_max + 1
+        exposure_weight = electric_weight * (len(self.electric_starts) * self.slot_count + 1)
+        return (exposure_weight * sum(self.exposure) + electric_weight * sum(self.electric_starts)
+                + risk_weight * sum(self.risk) + sum(self.starts))
 
 
 @dataclass
@@ -132,19 +137,27 @@ def build_schedule_model(workflow: Workflow, horizon_end: datetime | None = None
         if not task.requires_electricity:
             continue
         built.electric_starts.append(start)
-        exposure: list[tuple[int, int]] = []
+        advisory: list[int] = []
+        risk: list[tuple[int, int]] = []
         for slot in range(last_start + 1):
             finish = slot + duration
             if any(slot < cut_end and cut_start < finish for cut_start, cut_end in confirmed):
                 model.Add(start != slot).OnlyEnforceIf(scheduled)
-            # Planned reports are advisory: retain a feasible slot but attach a cost.
-            advisory = 250 if any(slot < cut_end and cut_start < finish for cut_start, cut_end in planned) else 0
-            exposure.append((slot, advisory + sum(slot_risk[slot:finish])))
-        worst = max(cost for _, cost in exposure)
+            if any(slot < cut_end and cut_start < finish for cut_start, cut_end in planned):
+                advisory.append(slot)
+            risk.append((slot, sum(slot_risk[slot:finish])))
+        if advisory:
+            # Planned reports are advisory: the slot stays feasible but carries a cost.
+            exposed = model.NewBoolVar(f"exposed_{task.id}")
+            for slot in advisory:
+                model.Add(start != slot).OnlyEnforceIf(scheduled, exposed.Not())
+            built.exposure.append(exposed)
+        worst = max(cost for _, cost in risk)
         if worst:
-            risk = model.NewIntVar(0, worst, f"risk_{task.id}")
-            model.AddAllowedAssignments([start, risk], exposure).OnlyEnforceIf(scheduled)
-            built.exposure.append(risk)
+            risk_cost = model.NewIntVar(0, worst, f"risk_{task.id}")
+            model.AddAllowedAssignments([start, risk_cost], risk).OnlyEnforceIf(scheduled)
+            built.risk.append(risk_cost)
+            built.risk_max += worst
 
     for intervals in intervals_by_resource.values():
         model.AddNoOverlap(intervals)
@@ -269,7 +282,7 @@ def placements_from_starts(workflow: Workflow, starts: dict[str, int]) -> list[P
 def schedule_result(built: ScheduleModel, solution: Solution, explanation: str) -> ScheduleResult:
     solved = solution.status in SOLVED
     starts = solution_starts(built, solution) if solved else {}
-    score = solution.total(built.completion) - 100 * solution.total(built.lateness) - solution.total(built.exposure + built.starts) if solved else 0
+    score = solution.total(built.completion) - 100 * solution.total(built.lateness) - solution.total(built.exposure + built.risk + built.starts) if solved else 0
     return ScheduleResult(solver_status=solution.solver.StatusName(solution.status), placements=placements_from_starts(built.workflow, starts),
                           objective_score=score, explanation=explanation, generated_at=datetime.now(tz=built.workflow.horizon_start.tzinfo))
 
@@ -280,4 +293,4 @@ def optimize_schedule(workflow: Workflow, max_seconds: float = 3.0, horizon_end:
     hint_starts(built, greedy_starts(workflow, built.slot_count))
     solution, _ = solve_in_tiers(built, max_seconds)
     return schedule_result(built, solution, "CP-SAT on 15-minute slots. Finishing work and meeting deadlines come first; confirmed outages exclude electric work, "
-                           "and planned outages, historical hour counts and using grid power early only choose between schedules with equal deadlines.")
+                           "and avoiding planned outages, then using grid power early, then historical hour counts only choose between schedules with equal deadlines.")

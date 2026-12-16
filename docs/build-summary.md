@@ -20,7 +20,7 @@ React, TypeScript, Vite, IndexedDB, a service worker, Python 3.12, FastAPI, Pyda
 - Offline access includes the app shell, hashed production assets, TrustBridge and ESMI summaries, and locally saved workflows/schedules. Optimization and evaluation need connectivity to the API; the app reports API unavailability.
 - No authentication is included. Requests are not persisted in the clear, but optimization results may be cached by hash for 12 hours. Do not use real sensitive data on the shared endpoint before adding authentication and account isolation.
 
-- Deadlines are settled before soft costs: historical risk, advisory planned windows and start times only choose between schedules that finish the same work equally on time. Among those, electric work goes first while the grid is on, unless that means a planned window or an hour with more historical reports. Waiting for a calmer hour can use up slack, so GridShift can still miss a deadline that a simpler rule meets when an unannounced cut follows.
+- Deadlines are settled before soft costs: historical risk, advisory planned windows and start times only choose between schedules that finish the same work equally on time. Among those, electric work avoids planned windows and otherwise goes first while the grid is on. Historical hour counts are only a final tie-break, because they are not a forecast. GridShift can still miss a deadline that a simpler rule meets when an unannounced cut follows.
 - `POST /api/backup-plan` finds the shortest single backup run that saves the most deadlines, with a total solver budget of about 10 seconds. It claims "shortest" only when CP-SAT proved it. The live prototype does not include it until the next deployment.
 
 ## AWS Free Tier fit

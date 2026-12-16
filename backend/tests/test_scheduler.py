@@ -84,9 +84,11 @@ def test_using_grid_power_first_never_costs_a_deadline():
     assert placements["buttons"].end <= START + timedelta(minutes=45)
 
 
-def test_using_grid_power_first_does_not_move_work_into_worse_hours_or_planned_cuts():
-    tasks = [("buttons", 60, 480, {"requires_electricity": False}), ("blouses", 60, 480, {})]
-    slightly_worse_first_hour = {hour: 11 if hour == 8 else 10 for hour in range(24)}
-    assert solve_day(tasks, slightly_worse_first_hour)["blouses"].start >= START + timedelta(hours=1)
-    outage = {"id": "maybe", "start": START.isoformat(), "end": (START + timedelta(hours=1)).isoformat(), "status": "planned"}
-    assert solve_day(tasks, outages=[outage])["blouses"].start >= START + timedelta(hours=1)
+def test_grid_power_now_beats_waiting_for_a_historically_calmer_hour():
+    risky_first_hour = {hour: 100 if hour == START.hour else 0 for hour in range(24)}
+    assert solve_day([("sew", 60, 480, {})], risky_first_hour)["sew"].start == START
+
+
+def test_using_grid_power_first_still_avoids_a_planned_cut():
+    cut = {"id": "cut", "start": START.isoformat(), "end": (START + timedelta(hours=1)).isoformat(), "status": "planned"}
+    assert solve_day([("sew", 60, 480, {})], outages=[cut])["sew"].start >= START + timedelta(hours=1)
