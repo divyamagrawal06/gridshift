@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from .backup import plan_backup
 from .evaluation import evaluate_scenario
+from .bots import router as bot_router
 from .models import BackupSource, OutageWindow, ScheduleResult
 from .reschedule import reschedule_for_outage
 from .scheduler import optimize_schedule
@@ -24,6 +25,7 @@ from .voice import router as voice_router
 SCHEDULER_VERSION = "2"
 
 app = FastAPI(title="GridShift API", version="1.0.0")
+app.include_router(bot_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("ALLOWED_ORIGINS", "*").split(","),
