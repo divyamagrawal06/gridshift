@@ -1,65 +1,114 @@
-import { useId, useMemo, useState } from 'react';
-import { Zap } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ReactFlow, Background, Controls, Handle, Position, MarkerType, BaseEdge, EdgeLabelRenderer, getBezierPath,
+  applyNodeChanges, type Connection, type Edge, type EdgeProps, type Node, type NodeChange, type NodeProps,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { X, Zap } from 'lucide-react';
 import type { Task } from '../../types';
 import { durationLabel } from '../../lib/format';
-import { PHONE, useMedia } from '../../lib/useMedia';
-import { depths, layeredLayout, neighbours } from './graphModel';
+import { layeredLayout } from './graphModel';
 import styles from './DependencyGraph.module.css';
 
-const SIZE = { nodeW: 196, nodeH: 64, gapX: 56, gapY: 14 };
-const titleOf = (tasks: Task[], id: string) => tasks.find(t => t.id === id)?.title ?? id;
+const SIZE = { nodeW: 200, nodeH: 64, gapX: 72, gapY: 18 };
 
-/** What unlocks what: real nodes and edges. Select a task to see its prerequisites and what it unlocks. */
-export function DependencyGraph({ tasks, label = 'Task dependencies' }: { tasks: Task[]; label?: string }) {
-  const phone = useMedia(PHONE);
-  const [selected, setSelected] = useState<string | null>(null);
-  const lit = useMemo(() => selected ? neighbours(tasks, selected) : null, [tasks, selected]);
-  const detailId = useId();
-  const toggle = (id: string) => setSelected(current => current === id ? null : id);
-  const selectedTask = tasks.find(t => t.id === selected);
-  const detail = selectedTask && <p id={detailId} className={styles.detail} aria-live="polite">
-    <b>{selectedTask.title}</b>{' '}
-    {selectedTask.dependencies.length ? `starts after ${selectedTask.dependencies.map(d => titleOf(tasks, d)).join(' and ')}` : 'can start any time'}
-    {(() => { const next = tasks.filter(t => t.dependencies.includes(selectedTask.id)); return next.length ? `, and unlocks ${next.map(t => t.title).join(' and ')}.` : '.'; })()}
-  </p>;
+type TaskNode = Node<{ task: Task }, 'task'>;
+type LinkEdge = Edge<{ onRemove: (id: string) => void }, 'link'>;
+
+function TaskCard({ data }: NodeProps<TaskNode>) {
+  const { task } = data;
+  return <div className={styles.node} data-power={task.requires_electricity}>
+    <Handle type="target" position={Position.Left} className={styles.handle} />
+    <b title={task.title}>{task.title}</b>
+    <span>{durationLabel(task.duration_minutes)}{task.requires_electricity && <> · <Zap size={12} aria-hidden /> needs power</>}</span>
+    <Handle type="source" position={Position.Right} className={styles.handle} />
+  </div>;
+}
+
+function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data }: EdgeProps<LinkEdge>) {
+  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  return <>
+    <BaseEdge id={id} path={path} markerEnd={markerEnd} className={styles.edge} />
+    <EdgeLabelRenderer>
+      <button type="button" className={`${styles.unlink} nodrag nopan`} style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+        onClick={() => data?.onRemove(id)} aria-label="Remove this link" title="Remove this link"><X size={12} aria-hidden /></button>
+    </EdgeLabelRenderer>
+  </>;
+}
+
+const nodeTypes = { task: TaskCard };
+const edgeTypes = { link: LinkEdgeView };
+
+/** True if `from` already (directly or not) waits for `to`, so linking to → from would loop. */
+function waitsFor(tasks: Task[], from: string, to: string): boolean {
+  const byId = new Map(tasks.map(t => [t.id, t]));
+  const seen = new Set<string>();
+  const stack = [from];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (id === to) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    stack.push(...(byId.get(id)?.dependencies ?? []));
+  }
+  return false;
+}
+
+/**
+ * The order of work, set by the user: drag from a task's right dot to another task to say the second waits for the first.
+ * Each link has a remove button. Tasks can be dragged around; positions only matter on screen.
+ */
+export function DependencyGraph({ tasks, onChange }: { tasks: Task[]; onChange: (taskId: string, dependencies: string[]) => void }) {
+  const [nodes, setNodes] = useState<TaskNode[]>([]);
+
+  // Keep each node's place (and React Flow's measurements) across edits; new tasks get a spot from the layered layout.
+  useEffect(() => {
+    const layout = layeredLayout(tasks, SIZE);
+    const spot = new Map(layout.nodes.map(n => [n.task.id, { x: n.x, y: n.y }]));
+    setNodes(current => tasks.map(task => {
+      const existing = current.find(n => n.id === task.id);
+      return existing ? { ...existing, data: { task } } : { id: task.id, type: 'task', position: spot.get(task.id) ?? { x: 0, y: 0 }, data: { task } };
+    }));
+  }, [tasks]);
+
+  const removeLink = useCallback((edgeId: string) => {
+    const [from, to] = edgeId.split('->');
+    const task = tasks.find(t => t.id === to);
+    if (task) onChange(to, task.dependencies.filter(d => d !== from));
+  }, [tasks, onChange]);
+
+  const edges: LinkEdge[] = useMemo(() => tasks.flatMap(task => task.dependencies.filter(d => tasks.some(t => t.id === d)).map(dep => ({
+    id: `${dep}->${task.id}`, source: dep, target: task.id, type: 'link',
+    markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: 'var(--ink-2)' }, data: { onRemove: removeLink },
+  }))), [tasks, removeLink]);
+
+  const onNodesChange = useCallback((changes: NodeChange<TaskNode>[]) => setNodes(current => applyNodeChanges(changes, current)), []);
+
+  const isValidConnection = useCallback((c: Connection | Edge) => {
+    if (!c.source || !c.target || c.source === c.target) return false;
+    const target = tasks.find(t => t.id === c.target);
+    if (!target || target.dependencies.includes(c.source)) return false;
+    return !waitsFor(tasks, c.source, c.target);
+  }, [tasks]);
+
+  const onConnect = useCallback((c: Connection) => {
+    const target = tasks.find(t => t.id === c.target);
+    if (target && isValidConnection(c)) onChange(target.id, [...target.dependencies, c.source]);
+  }, [tasks, onChange, isValidConnection]);
 
   if (!tasks.length) return null;
 
-  if (phone) {
-    const depth = depths(tasks);
-    const steps = [...new Set([...depth.values()])].sort((a, b) => a - b);
-    return <div className={styles.steps}>
-      <ol aria-label={label}>{steps.map(step => <li key={step} className={styles.step}>
-        <span className={styles.stepName}>{step === 0 ? 'Can start any time' : `Step ${step + 1}`}</span>
-        <ul>{tasks.filter(t => depth.get(t.id) === step).map(task => <li key={task.id}>
-          <button type="button" className={styles.stepNode} aria-pressed={selected === task.id} data-dim={lit ? !lit.has(task.id) : false} onClick={() => toggle(task.id)}>
-            <b>{task.title}</b>
-            <span>{durationLabel(task.duration_minutes)}{task.requires_electricity && <> · <Zap size={12} aria-hidden /> needs power</>}{task.dependencies.length > 0 && ` · after ${task.dependencies.map(d => titleOf(tasks, d)).join(', ')}`}</span>
-          </button>
-        </li>)}</ul>
-      </li>)}</ol>
-      {detail}
-    </div>;
-  }
-
-  const layout = layeredLayout(tasks, SIZE);
   return <div className={styles.wrap}>
-    <div className={styles.scroller} tabIndex={-1}>
-      <div className={styles.canvas} style={{ width: layout.width, height: layout.height }} role="group" aria-label={label}>
-        <svg className={styles.edges} width={layout.width} height={layout.height} aria-hidden>
-          <defs><marker id="gs-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke" /></marker></defs>
-          {layout.edges.map(e => { const on = lit ? lit.has(e.from) && lit.has(e.to) && (e.from === selected || e.to === selected) : false;
-            return <path key={`${e.from}-${e.to}`} d={e.d} className={styles.edge} data-on={on} data-dim={lit ? !on : false} markerEnd="url(#gs-arrow)" />; })}
-        </svg>
-        {layout.nodes.map(n => <button key={n.task.id} type="button" className={styles.node} data-power={n.task.requires_electricity}
-          aria-pressed={selected === n.task.id} aria-describedby={selected === n.task.id ? detailId : undefined}
-          data-dim={lit ? !lit.has(n.task.id) : false}
-          style={{ transform: `translate(${n.x}px, ${n.y}px)`, width: SIZE.nodeW, height: SIZE.nodeH }} onClick={() => toggle(n.task.id)}>
-          <b>{n.task.title}</b>
-          <span>{durationLabel(n.task.duration_minutes)} · priority {n.task.priority}{n.task.requires_electricity && <> · <Zap size={12} aria-hidden /><span className="visually-hidden">needs power</span></>}</span>
-        </button>)}
-      </div>
+    <div className={styles.canvas}>
+      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange} onConnect={onConnect} isValidConnection={isValidConnection}
+        onEdgesDelete={deleted => deleted.forEach(e => removeLink(e.id))}
+        fitView fitViewOptions={{ padding: 0.15, maxZoom: 1 }} minZoom={0.4} maxZoom={1.5}
+        proOptions={{ hideAttribution: true }} panOnScroll={false} zoomOnScroll={false} preventScrolling={false}>
+        <Background gap={20} size={1} color="var(--line)" />
+        <Controls showInteractive={false} position="bottom-right" />
+      </ReactFlow>
     </div>
-    {detail ?? <p className={styles.hint}>Select a task to see what it waits for and what it unlocks.</p>}
+    <p className={styles.hint}>Drag from the dot on the right of a task to the task that has to wait for it. Use the × on an arrow to remove it.</p>
   </div>;
 }

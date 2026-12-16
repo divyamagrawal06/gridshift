@@ -1,6 +1,6 @@
 import type { Workflow, Schedule } from './types';
 
-const DB_NAME = 'gridshift-local';
+const DB_NAME = 'gridshift-local-v2';
 const STORE = 'workspace';
 
 function openDb(): Promise<IDBDatabase> {
@@ -24,7 +24,7 @@ export async function saveWorkspace(workflow: Workflow, schedule: Schedule | nul
     db.close();
   } catch {
     // Keep the interface usable in browsers that disable IndexedDB.
-    localStorage.setItem('gridshift-workspace', JSON.stringify({ workflow, schedule }));
+    localStorage.setItem('gridshift-workspace-v2', JSON.stringify({ workflow, schedule }));
   }
 }
 
@@ -39,5 +39,5 @@ export async function loadWorkspace(): Promise<{ workflow: Workflow; schedule: S
     db.close();
     if (stored) return { workflow: stored.workflow, schedule: stored.schedule };
   } catch { /* Use local storage fallback below. */ }
-  try { return JSON.parse(localStorage.getItem('gridshift-workspace') ?? 'null'); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem('gridshift-workspace-v2') ?? 'null'); } catch { return null; }
 }

@@ -12,7 +12,7 @@ export function TaskForm({ open, tasks, horizonStart, onClose, onSave }: { open:
   const [priority, setPriority] = useState(3);
   const [electric, setElectric] = useState(false);
   const [dependency, setDependency] = useState('');
-  const [resource, setResource] = useState('Asha');
+  const [resource, setResource] = useState('');
   const reset = () => { setTitle(''); setDuration(60); setPriority(3); setElectric(false); setDependency(''); };
   return <Modal open={open} onClose={onClose} title="Add a task" description="GridShift places it the next time you optimize.">
     <form className={styles.form} onSubmit={e => {
@@ -26,7 +26,7 @@ export function TaskForm({ open, tasks, horizonStart, onClose, onSave }: { open:
         <label className={styles.field}><span>Priority</span><select value={priority} onChange={e => setPriority(Number(e.target.value))}>{[1, 2, 3, 4, 5].map(v => <option key={v} value={v}>{v} · {v === 5 ? 'Urgent' : v === 1 ? 'Low' : 'Normal'}</option>)}</select></label>
       </div>
       <label className={styles.field}><span>Needs to happen after</span><select value={dependency} onChange={e => setDependency(e.target.value)}><option value="">Nothing, it can start any time</option>{tasks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
-      <label className={styles.field}><span>Person or equipment</span><input value={resource} onChange={e => setResource(e.target.value)} placeholder="e.g. Asha, Oven" /></label>
+      <label className={styles.field}><span>Person or equipment</span><input value={resource} onChange={e => setResource(e.target.value)} placeholder="Optional, e.g. Owner or Machine 1" /></label>
       <label className={styles.toggle}>
         <input type="checkbox" role="switch" checked={electric} onChange={e => setElectric(e.target.checked)} />
         <span className={styles.knob} aria-hidden />

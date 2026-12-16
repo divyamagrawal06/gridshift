@@ -24,12 +24,6 @@ type Ui = { openTask: () => void; openOutage: () => void; openHowWeKnow: () => v
 const UiContext = createContext<Ui>({ openTask: () => {}, openOutage: () => {}, openHowWeKnow: () => {} });
 export const useUi = () => useContext(UiContext);
 
-function Connection() {
-  const { apiStatus } = useWorkspace();
-  const text = apiStatus === 'online' ? 'Scheduler online' : apiStatus === 'checking' ? 'Connecting…' : 'Offline, saved on this device';
-  return <span className={styles.connection} data-status={apiStatus} role="status"><span aria-hidden />{text}</span>;
-}
-
 /** Pages already opened this session: their sections rise in only on the first visit. */
 const visited = new Set<string>();
 
@@ -62,13 +56,12 @@ export function AppLayout() {
         <div className={styles.sidebarFoot}>
           {!phone && <HomeLink />}
           <button type="button" className={styles.howButton} onClick={ui.openHowWeKnow}><CircleHelp size={18} aria-hidden />How we know</button>
-          <Connection />
         </div>
       </aside>
 
       <header className={styles.phoneBar}>
         <Link to="/" className={styles.brand} aria-label="GridShift"><Logo inverse /></Link>
-        <div className={styles.phoneBarEnd}>{phone && <HomeLink />}<Connection /><button type="button" className={styles.iconButton} onClick={ui.openHowWeKnow} aria-label="How we know"><CircleHelp size={20} aria-hidden /></button></div>
+        <div className={styles.phoneBarEnd}>{phone && <HomeLink />}<button type="button" className={styles.iconButton} onClick={ui.openHowWeKnow} aria-label="How we know"><CircleHelp size={20} aria-hidden /></button></div>
       </header>
 
       <main id="main" className={styles.main} tabIndex={-1}>

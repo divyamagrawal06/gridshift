@@ -11,7 +11,7 @@ import { PageHeader, Section, pageStyles as s } from './Page';
 import styles from './WorkflowView.module.css';
 
 export function WorkflowView() {
-  const { workflow, pending, runOptimize, removeTask } = useWorkspace();
+  const { workflow, pending, runOptimize, removeTask, setDependencies } = useWorkspace();
   const { openTask } = useUi();
   const [query, setQuery] = useState('');
   const tasks = workflow.tasks.filter(t => t.title.toLowerCase().includes(query.trim().toLowerCase()));
@@ -22,13 +22,13 @@ export function WorkflowView() {
       <Button icon={<ListPlus size={16} aria-hidden />} onClick={openTask}>Add task</Button>
       <Button variant="primary" icon={<Sparkles size={16} aria-hidden />} loading={pending === 'optimize'} disabled={!!pending} onClick={() => runOptimize()}>Optimize</Button>
     </>}>
-      The work in your day, what each piece waits for, and who or what it needs.
+      The work in your day and the order it has to happen in.
     </PageHeader>
 
     <div className={s.stack}>
       <Section title="Tasks" id="tasks-heading" aside={<label className={styles.search}><Search size={16} aria-hidden /><span className="visually-hidden">Find a task</span>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a task" /></label>}>
-        {workflow.tasks.length === 0 ? <EmptyState title="No tasks yet" action={<Button variant="primary" onClick={openTask}>Add your first task</Button>}>Add what needs doing today, such as baking, packing or calls, and say which ones need power.</EmptyState>
+        {workflow.tasks.length === 0 ? <EmptyState title="No tasks yet" action={<Button variant="primary" onClick={openTask}>Add your first task</Button>}>Add what needs doing today, such as orders, deliveries or calls, and say which ones need power.</EmptyState>
           : tasks.length === 0 ? <p className={s.muted}>No task matches “{query}”.</p>
           : <div className={styles.table} role="table" aria-label="Tasks">
             <div className={styles.headRow} role="row"><span role="columnheader">Task</span><span role="columnheader">Waits for</span><span role="columnheader">Length and deadline</span><span role="columnheader">Priority</span><span role="columnheader"><span className="visually-hidden">Actions</span></span></div>
@@ -37,7 +37,7 @@ export function WorkflowView() {
                 exit={{ opacity: 0 }} transition={{ duration: .2 }}>
                 <span role="cell" className={styles.name}>
                   <b>{task.title}</b>
-                  <span>{task.requires_electricity && <><Zap size={13} aria-hidden className={styles.bolt} />Needs power · </>}{task.resources.join(', ') || 'Anyone'}</span>
+                  {task.requires_electricity && <span><Zap size={13} aria-hidden className={styles.bolt} />Needs power</span>}
                 </span>
                 <span role="cell" className={styles.deps}>{task.dependencies.length ? task.dependencies.map(titleOf).join(', ') : <span className={styles.none}>Nothing</span>}</span>
                 <span role="cell" className="num">{durationLabel(task.duration_minutes)}<small> by {timeLabel(task.deadline)}</small></span>
@@ -46,11 +46,10 @@ export function WorkflowView() {
               </motion.div>)}
             </AnimatePresence>
           </div>}
-        <p className={s.muted}>Removing a task keeps the tasks after it and only drops their link to it.</p>
       </Section>
 
-      <Section title="What unlocks what" id="graph-heading">
-        {workflow.tasks.length ? <DependencyGraph tasks={workflow.tasks} /> : <p className={s.muted}>Add tasks to see how they connect.</p>}
+      <Section title="Order of work" id="graph-heading">
+        {workflow.tasks.length ? <DependencyGraph tasks={workflow.tasks} onChange={setDependencies} /> : <p className={s.muted}>Add tasks, then link them to set which ones have to wait for others.</p>}
       </Section>
     </div>
   </>;
