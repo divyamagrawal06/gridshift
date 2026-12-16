@@ -6,9 +6,10 @@ import { loadWorkspace, saveWorkspace } from './storage';
 import { reportRowsToOutages } from './imports';
 import BackupCard from './BackupCard';
 import EsmiReportPanel from './EsmiReportPanel';
+import LivePage, { LiveIcon, opensLive } from './LivePage';
 import type { BackupPlan, EsmiHistoricalSummary, Evaluation, Outage, Schedule, Task, Workflow } from './types';
 
-type View = 'overview' | 'workflow' | 'schedule' | 'evaluation' | 'data';
+type View = 'live' | 'overview' | 'workflow' | 'schedule' | 'evaluation' | 'data';
 type Historical = { dataset: string; rows: number; discoms: Record<string, { rows: number; valid_rows: number; malformed_rows: number; zero_length_rows: number; reports_by_start_hour: Record<string, number> }>; esmi_sample?: EsmiHistoricalSummary };
 
 const start = '2026-11-30T08:00:00+05:30';
@@ -29,6 +30,7 @@ const nav: { id: View; label: string; icon: typeof Grid2X2; section?: string }[]
   { id: 'overview', label: 'Overview', icon: Grid2X2, section: 'WORKSPACE' },
   { id: 'workflow', label: 'Workflow', icon: GitBranch },
   { id: 'schedule', label: 'Schedule', icon: Clock3 },
+  { id: 'live', label: 'Live call', icon: LiveIcon },
   { id: 'evaluation', label: 'Evaluation', icon: Activity, section: 'INSIGHTS' },
   { id: 'data', label: 'Data & reliability', icon: Layers3 },
 ];
@@ -38,7 +40,7 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('en-IN', { weekday:
 const durationLabel = (minutes: number) => minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
 
 export default function App() {
-  const [view, setView] = useState<View>('overview');
+  const [view, setView] = useState<View>(() => opensLive() ? 'live' : 'overview');
   const [workflow, setWorkflow] = useState<Workflow>(demoWorkflow);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [backupPlan, setBackupPlan] = useState<BackupPlan | null>(null);
@@ -148,6 +150,7 @@ export default function App() {
 
       <div className="content-wrap">
         {message && <div className="toast" role="status"><Info size={16} />{message}<button onClick={() => setMessage('')} aria-label="Dismiss"><X size={15} /></button></div>}
+        {view === 'live' && <LivePage />}
         {view === 'overview' && <>
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-dot" />MONDAY, 30 NOVEMBER 2026</div><h1>Plan around the power you have.</h1><p>Keep the day moving, even when the electricity doesn’t.</p></div><div className="heading-actions"><button className="button secondary" onClick={() => setShowOutage(true)}><FilePlus2 size={16} />Add outage</button><button className="button primary" onClick={() => runOptimize()} disabled={busy}><Sparkles size={16} />{busy ? 'Planning…' : 'Optimize my day'}</button></div></div>
           <div className="notice-line"><span className="status-chip unknown"><span />Current supply unknown</span><span className="notice-copy">No live outage feed is connected. Historical reports below are context only.</span><button className="text-button" onClick={() => setView('data')}>See data sources <ArrowRight size={14} /></button></div>

@@ -54,7 +54,7 @@ def _run_view(run: GeneratorRun | None) -> dict | None:
     if run is None:
         return None
     return {"recommended": run.minutes > 0, "chosen": run.chosen, "start": run.start, "end": run.end, "minutes": run.minutes, "cost_rupees": run.cost,
-            "cost_per_hour": run.cost_per_hour, "example_rate": run.example_rate, "whole_cut_minutes": run.whole_cut_minutes,
+            "cost_per_hour": run.cost_per_hour, "example_rate": run.example_rate, "max_minutes": run.max_minutes, "whole_cut_minutes": run.whole_cut_minutes,
             "whole_cut_cost_rupees": run.whole_cut_cost, "limited": run.limited, "saved_job_ids": run.saved_task_ids, "at_risk_job_ids": run.at_risk_task_ids,
             "shortest_proven": run.proven, "guess": run.guess, "asked_at": run.asked_at}
 

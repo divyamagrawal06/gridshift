@@ -82,7 +82,7 @@ def test_the_view_follows_the_call(monkeypatch):
     say("backup-plan")
     asked = view()
     assert asked["generator"] is None and asked["answer"]["recommended"] and asked["answer"]["chosen"] is False and asked["answer"]["cost_rupees"] == 200
-    assert asked["answer"]["whole_cut_cost_rupees"] == 600 and asked["answer"]["shortest_proven"] is True
+    assert asked["answer"]["max_minutes"] == 240 and asked["answer"]["whole_cut_cost_rupees"] == 600 and asked["answer"]["shortest_proven"] is True
     assert asked["power"] == "off" and any(job["at_risk"] for job in asked["jobs"])
 
     say("backup-plan", run_it=True)
