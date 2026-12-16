@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import Papa from 'papaparse';
+import UpcomingCuts from './UpcomingCuts';
 import { Activity, ArrowDownRight, ArrowRight, Bell, Bolt, Check, ChevronDown, CircleHelp, Clock3, CloudOff, CloudUpload, FileClock, FilePlus2, GitBranch, Grid2X2, Info, Layers3, ListChecks, Menu, MoreHorizontal, Plus, RefreshCw, Search, Settings2, ShieldAlert, Sparkles, Upload, Wifi, X } from 'lucide-react';
 import { dataSummary, evaluate, health, optimize, reschedule } from './api';
 import { loadWorkspace, saveWorkspace } from './storage';
 import { reportRowsToOutages } from './imports';
 import EsmiReportPanel from './EsmiReportPanel';
-import UpcomingCuts from './UpcomingCuts';
 import type { EsmiHistoricalSummary, Evaluation, Outage, Schedule, Task, Workflow } from './types';
 
 type View = 'overview' | 'workflow' | 'schedule' | 'evaluation' | 'data';

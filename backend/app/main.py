@@ -13,14 +13,14 @@ from mangum import Mangum
 from pydantic import ValidationError
 
 from .evaluation import evaluate_scenario
-from .calls import router as calls_router
 from .models import OutageWindow, ScheduleResult
-from .notices import router as notices_router
 from .reschedule import reschedule_for_outage
-from .scheduled import with_tasks
 from .scheduler import optimize_schedule
 from .validation import validate_workflow
 from .voice import router as voice_router
+from .calls import router as calls_router
+from .notices import router as notices_router
+from .scheduled import with_tasks
 
 app = FastAPI(title="GridShift API", version="1.0.0")
 app.add_middleware(
