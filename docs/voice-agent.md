@@ -70,6 +70,74 @@ Every tool is a `POST` to `<ApiBaseUrl>/api/voice/<path>` with bearer-token auth
 
 Tell the agent to say "ek minute, plan dekh rahi hoon" before a tool call. The first call after a quiet period takes a few seconds longer while Lambda starts.
 
+## Evening-before call
+
+GridShift can phone the shop the evening before an announced cut. It looks for tomorrow's cut in the configured area, plans the sample bakery day around it and speaks a fixed Hindi message: when the power will be off, what to finish first and what could be late. No matching cut means no call. Every time comes from the notice or the solver.
+
+Status: built and tested with Sarvam mocked. It is not deployed and no call has been placed.
+
+### Try it without calling
+
+`POST /api/voice/call-ahead` with the same bearer token and the body `{"dry_run": true}`. A dry run is also the default. It returns the message in Hindi and English, the plan, how fresh the notice is, and `settings_needed`, the names of any settings still missing or malformed.
+
+`{"dry_run": false}` places one real call. The request cannot choose a number: extra fields are refused.
+
+### Settings
+
+Create these in Systems Manager Parameter Store, in the same region as the stack. Keep the default `aws/ssm` key for the SecureString ones, because the function has no access to other keys.
+
+| Name | Type | Value |
+|---|---|---|
+| `/gridshift/calls/api-key` | SecureString | Sarvam workspace API key |
+| `/gridshift/calls/recipient-number` | SecureString | The only number ever called, with country code, such as `+91` and 10 digits |
+| `/gridshift/calls/agent-phone-number` | SecureString | The Sarvam number that calls out, with country code |
+| `/gridshift/calls/org-id` | String | Sarvam organisation ID |
+| `/gridshift/calls/workspace-id` | String | Sarvam workspace ID |
+| `/gridshift/calls/app-id` | String | Sarvam agent ID |
+| `/gridshift/calls/app-version` | String | Committed agent version, a whole number |
+| `/gridshift/calls/connection-id` | String | Sarvam phone connection ID |
+
+Run this in PowerShell 7. It asks for each value, hides the secret ones and keeps them out of the command history:
+
+```powershell
+$region = 'ap-south-1'
+$settings = [ordered]@{
+  'api-key' = 'SecureString'; 'recipient-number' = 'SecureString'; 'agent-phone-number' = 'SecureString'
+  'org-id' = 'String'; 'workspace-id' = 'String'; 'app-id' = 'String'; 'app-version' = 'String'; 'connection-id' = 'String'
+}
+foreach ($name in $settings.Keys) {
+  $type = $settings[$name]
+  $value = if ($type -eq 'SecureString') { Read-Host $name -MaskInput } else { Read-Host $name }
+  aws ssm put-parameter --region $region --name "/gridshift/calls/$name" --type $type --overwrite "--value=$($value.Trim())" --query Version
+}
+Remove-Variable value
+```
+
+Only call a number whose owner has agreed to it. Sarvam's phone provider may refuse numbers on the do-not-disturb register.
+
+### Sarvam agent
+
+Add these input variables to the agent, each with an empty default: `call_type`, `call_message`, `power_off`, `tomorrow_plan`, `jobs_at_risk`. Then add this to its instructions, commit a new version and store that number as `app-version`:
+
+```text
+If call_type is "evening_before", you called the shop about an announced power cut tomorrow.
+- You have already spoken call_message. Repeat or explain it if asked, in simple Hindi.
+- Answer only from call_message, power_off, tomorrow_plan and jobs_at_risk. Do not use any tool on this call.
+- Never add a time that is not in them. If you do not know, say so.
+- If the person says it is a wrong number or asks you to stop, apologise and end the call.
+```
+
+### The 7 PM schedule
+
+Off by default. Deploy with the stack parameter `EveningCallSchedule=ENABLED` to turn it on, and `CallArea` to change the area from `Sector 20, Rohini`.
+
+### Safeguards
+
+- At most one real call every 2 minutes, enforced by a conditional write in DynamoDB before dialling. A failed call still uses the slot, because Sarvam may have dialled.
+- No automatic retries, from GridShift, EventBridge or Lambda.
+- The API key, phone numbers and Sarvam's replies are never logged or returned.
+- Tomorrow's plan is saved as `demo-shop-tomorrow`, so it never replaces today's `demo-shop` plan. It starts at 8 AM on the day of the cut, so do not use it with `get_plan` before then.
+
 ## Access
 
 Deploy with the `VoiceToolToken` parameter set to a long random value, then enter the same value as a bearer token in Sarvam's secrets screen. Never commit it. If the parameter is empty, the voice endpoints return 503.

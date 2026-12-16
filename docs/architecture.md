@@ -11,6 +11,9 @@ flowchart LR
   S --> T[TrustBridge-derived summary]
   U[Manual planned / confirmed outage entry] --> A
   E[Historical report CSV import] --> A
+  W[EventBridge schedules] -->|hourly; 7 PM call is off by default| F
+  F -->|hourly read| N[Tata Power-DDL notice page]
+  F -->|evening-before call| V[Sarvam Voice Agents]
 ```
 
 ## Runtime responsibilities
@@ -20,6 +23,8 @@ flowchart LR
 - **Lambda** validates task DAGs and outage inputs, runs CP-SAT on 15-minute slots, applies checkpoint recovery for a supplied in-progress schedule, and simulates four policies against the same event list. The solver has a 3-second search budget per schedule (about 10 seconds of solving in total for an evaluation or a backup plan; a stress test with 100 tasks and 500 cuts took about 14 seconds locally) and the Lambda a 30-second timeout / 1,024 MB memory allocation.
 - **DynamoDB** is an optional 12-hour cache for schedule responses only. It stores the request hash and task IDs/timestamps in the result, not task titles or the submitted workflow. TTL removes expired entries asynchronously.
 - **S3** holds the small derived historical summary as a private, encrypted object. The Lambda has read-only access to that single object. Uploading the aggregate is a post-deploy step.
+
+- **EventBridge** asks the same Lambda to refresh the announced cuts every hour and, only if switched on, to place the evening-before call at 7 PM IST. `GET /api/upcoming-cuts` serves the saved list and never contacts the utility. See [voice-agent.md](voice-agent.md) for the call.
 
 ## Scheduling objective
 

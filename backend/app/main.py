@@ -20,6 +20,9 @@ from .reschedule import reschedule_for_outage
 from .scheduler import optimize_schedule
 from .validation import validate_workflow
 from .voice import router as voice_router
+from .calls import router as calls_router
+from .notices import router as notices_router
+from .scheduled import with_tasks
 
 # Part of the cache key, so a deploy that changes scheduling does not serve plans from the old rules.
 SCHEDULER_VERSION = "2"
@@ -179,4 +182,6 @@ def backup_plan(payload: dict[str, Any]) -> dict:
 
 app.include_router(voice_router)
 
-handler = Mangum(app, lifespan="off")
+app.include_router(calls_router)
+app.include_router(notices_router)
+handler = with_tasks(Mangum(app, lifespan="off"))

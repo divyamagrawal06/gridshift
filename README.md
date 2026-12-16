@@ -15,6 +15,8 @@ See [deployment and local run instructions](docs/deployment.md). The frontend is
 - TrustBridge Delhi historical reports from BRPL/BYPL/TPDDL, validated from the actual 2024–25 CSVs and bundled as an aggregate with provenance.
 - A verified ESMI minute-level sample for Aundh, Pune (March 2018), showing source-reported no-supply windows separately from unknown/no-data minutes; the sample is not a live signal or scheduler forecast.
 - Responsive PWA, IndexedDB persistence, service-worker app-shell caching, CSV import and local historical/confirmed/unknown evidence labels.
+- Heatmap of maintenance cuts announced by Tata Power-DDL for North and North-West Delhi, with the source, time and age always shown (in this repository; not yet deployed).
+- [Evening-before phone call](docs/voice-agent.md#evening-before-call) about a matching announced cut, off by default (in this repository; not yet deployed, and no call has been placed).
 - AWS SAM infrastructure and Amplify build configuration.
 - Telegram and WhatsApp Cloud API bot integration with shared scheduling commands and queued message delivery. See the [bot port plan](docs/bot-port-plan.md) and [deployment guide](docs/deployment.md) for setup and remaining staging requirements.
 
@@ -42,7 +44,7 @@ Limits:
 
 ## Evidence limits
 
-There is no live outage feed. TrustBridge data is historical, Delhi-only, unevenly reported and not a household outage probability. The ESMI integration is one historical report from a single Maharashtra location, not a representative sample or forecast; source-reported no-data intervals remain unknown. See [research and data notes](docs/research-and-data.md).
+There is no live outage feed. Announced cuts are one utility's planned maintenance, not a forecast and not all of Delhi. TrustBridge data is historical, Delhi-only, unevenly reported and not a household outage probability. The ESMI integration is one historical report from a single Maharashtra location, not a representative sample or forecast; source-reported no-data intervals remain unknown. See [research and data notes](docs/research-and-data.md).
 
 ## Submission materials
 
