@@ -196,13 +196,27 @@ Resources:
           Properties:
             Schedule: rate(1 hour)
             Input: '{"gridshift_task": "refresh-notices"}'
-        EveningCall:
-          Type: Schedule
-          Properties:
-            # 13:30 UTC is 7 PM in India.
-            Schedule: cron(30 13 * * ? *)
-            State: !Ref EveningCallSchedule
-            Input: '{"gridshift_task": "call-ahead"}'
+
+  EveningCallRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Evening-before phone call about tomorrow's announced cut. 13:30 UTC is 7 PM in India.
+      ScheduleExpression: cron(30 13 * * ? *)
+      State: !Ref EveningCallSchedule
+      Targets:
+        - Id: call-ahead
+          Arn: !GetAtt GridShiftFunction.Arn
+          Input: '{"gridshift_task": "call-ahead"}'
+          RetryPolicy:
+            MaximumRetryAttempts: 0
+
+  EveningCallPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref GridShiftFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt EveningCallRule.Arn
 
 Outputs:
   ApiBaseUrl:
