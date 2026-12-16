@@ -114,6 +114,7 @@ class GeneratorRun(BaseModel):
     max_minutes: int
     whole_cut_minutes: int
     limited: bool = False
+    rest_of_cut: bool = False
     saved_task_ids: list[str] = Field(default_factory=list)
     at_risk_task_ids: list[str] = Field(default_factory=list)
     proven: bool = False
@@ -311,7 +312,7 @@ def _replan(shop_id: str, workflow: Workflow, now: datetime, notes: list[str], a
 def _whole_cut(cut: OutageWindow, since: datetime, max_minutes: int) -> dict:
     """How long the generator would run from `since` if nobody worked out a shorter run."""
     minutes = math.ceil((cut.end - since).total_seconds() / 60)
-    return {"whole_cut_minutes": min(max_minutes, minutes), "limited": minutes > max_minutes}
+    return {"whole_cut_minutes": min(max_minutes, minutes), "limited": minutes > max_minutes, "rest_of_cut": since > cut.start}
 
 
 def _unproven(run: GeneratorRun | None) -> GeneratorRun | None:
@@ -453,7 +454,7 @@ def _generator_advice(workflow: Workflow, run: GeneratorRun, outcome: str, newly
     if not saving:  # A saved run is followed by the new plan, which names the jobs at risk itself.
         lines.append(risk or "Nothing else is at risk.")
     if run.whole_cut_minutes > run.minutes:
-        lines.append(f"Running it {'to its limit' if run.limited else 'for the whole cut'}, {run.whole_cut_minutes} minutes, would cost about {_rupees(run.whole_cut_cost)}.")
+        lines.append(f"Running it {'to its limit' if run.limited else 'for the rest of the cut' if run.rest_of_cut else 'for the whole cut'}, {run.whole_cut_minutes} minutes, would cost about {_rupees(run.whole_cut_cost)}.")
     lines.append("This is the shortest run that saves this much work." if run.proven else "A shorter run may exist.")
     if guess:
         lines.append(guess)

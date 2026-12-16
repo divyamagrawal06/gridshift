@@ -101,7 +101,7 @@ function GeneratorAnswer({ run, jobs }: { run: LiveRun; jobs: LiveJob[] }) {
   const stillAtRisk = titles(jobs, run.at_risk_job_ids);
   return <>
     <h2>{clock(run.start)} to {clock(run.end)}</h2>
-    <div className="live-cost"><div><b>{rupees(run.cost_rupees)}</b><span>for {run.minutes} minutes</span></div>{run.whole_cut_minutes > run.minutes && <div className="compare"><b>{rupees(run.whole_cut_cost_rupees)}</b><span>{run.limited ? `for its ${run.whole_cut_minutes} minute limit` : 'for the whole cut'}</span></div>}</div>
+    <div className="live-cost"><div><b>{rupees(run.cost_rupees)}</b><span>for {run.minutes} minutes</span></div>{run.whole_cut_minutes > run.minutes && <div className="compare"><b>{rupees(run.whole_cut_cost_rupees)}</b><span>{run.limited ? `for its ${run.whole_cut_minutes} minute limit` : run.rest_of_cut ? 'for the rest of the cut' : 'for the whole cut'}</span></div>}</div>
     <p>{`${run.chosen ? 'Saves' : 'Would save'} ${orders(run.saved_job_ids.length)}. `}{stillAtRisk.length > 0 && `Still at risk: ${stillAtRisk.join(', ')}. `}{run.shortest_proven && 'Shortest run that saves this much work. '}{run.example_rate ? `Example rate: ${rupees(run.cost_per_hour)} an hour. ` : `At ${rupees(run.cost_per_hour)} an hour. `}{run.guess && 'Depends on the guessed return time.'}</p>
   </>;
 }

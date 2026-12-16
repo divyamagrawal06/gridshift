@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type LiveJob = { id: string; title: string; needs_power: boolean; status: 'now' | 'later' | 'done' | 'unscheduled'; start: string | null; end: string | null; due: string; at_risk: boolean };
 export type LiveRun = {
   recommended: boolean; chosen: boolean; start: string | null; end: string | null; minutes: number; cost_rupees: number; cost_per_hour: number; example_rate: boolean; max_minutes: number;
-  whole_cut_minutes: number; whole_cut_cost_rupees: number; limited: boolean; saved_job_ids: string[]; at_risk_job_ids: string[]; shortest_proven: boolean; guess: boolean; asked_at: string;
+  whole_cut_minutes: number; whole_cut_cost_rupees: number; limited: boolean; rest_of_cut: boolean; saved_job_ids: string[]; at_risk_job_ids: string[]; shortest_proven: boolean; guess: boolean; asked_at: string;
 };
 export type LiveDay = {
   has_day: true; server_time: string; planned_at: string; revision: number; last_action: string; power: 'on' | 'off' | 'generator' | 'check';

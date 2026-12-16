@@ -109,6 +109,12 @@ def test_question_gives_the_whole_answer_and_leaves_the_plan_alone():
     assert after["answer"]["chosen"] is False and after["revision"] >= before["revision"]
 
 
+def test_part_way_through_a_cut_the_comparison_is_with_the_rest_of_it(monkeypatch):
+    cut_for()
+    at(monkeypatch, 30)
+    assert "for the rest of the cut, 210 minutes, would cost about 700 rupees" in say("backup-plan")["say"]
+
+
 def test_caller_rate_and_limit_are_used_and_not_called_an_example():
     cut_for()
     body = say("backup-plan", cost_per_hour="Rs 350", max_minutes="2 hours")

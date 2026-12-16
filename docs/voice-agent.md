@@ -118,7 +118,7 @@ Tell the agent to say "ek minute, plan dekh rahi hoon" before a tool call. The f
 
 ## Live call page
 
-Open the site with `?view=live`, or choose Live call in the menu. It reads `GET /api/live-plan` about every 2 seconds while the page is visible and shows the power, what to do now and next, the jobs at risk, the generator answer and a timeline. If it cannot reach the API it says "Not connected" and dims the last plan.
+Choose Live call in the menu. The address then contains `view=live`, so a refresh stays on the page. It reads `GET /api/live-plan` about every 2 seconds while the page is visible and shows the power, what to do now and next, the jobs at risk, the generator answer and a timeline. If it cannot reach the API it says "Not connected" and dims the last plan.
 
 The endpoint needs no token and only ever returns `demo-shop`, so job names said by callers are public. It leaves out workers and machines. Keep real names and orders out of the demo.
 

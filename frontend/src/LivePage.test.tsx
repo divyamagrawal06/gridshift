@@ -17,7 +17,7 @@ const off: LiveDay = {
 };
 const run: LiveRun = {
   recommended: true, chosen: false, start: at('10:05'), end: at('11:05'), minutes: 60, cost_rupees: 200, cost_per_hour: 200, example_rate: true, max_minutes: 240, whole_cut_minutes: 180,
-  whole_cut_cost_rupees: 600, limited: false, saved_job_ids: ['bake', 'pack'], at_risk_job_ids: [], shortest_proven: true, guess: false, asked_at: at('10:05'),
+  whole_cut_cost_rupees: 600, limited: false, rest_of_cut: false, saved_job_ids: ['bake', 'pack'], at_risk_job_ids: [], shortest_proven: true, guess: false, asked_at: at('10:05'),
 };
 const chosen = { ...run, chosen: true };
 const saved: LiveDay = { ...before, revision: 4_000, last_action: 'generator_saved', power: 'generator', cut: off.cut, generator: chosen, answer: chosen };
@@ -76,8 +76,9 @@ describe('Live call page', () => {
   });
 
   it('does not claim more than the answer does', async () => {
-    await open({ ...off, cut: { ...off.cut!, guess: true }, answer: { ...run, shortest_proven: false, guess: true, example_rate: false, cost_per_hour: 350, at_risk_job_ids: ['pack'] } });
+    await open({ ...off, cut: { ...off.cut!, guess: true }, answer: { ...run, rest_of_cut: true, shortest_proven: false, guess: true, example_rate: false, cost_per_hour: 350, at_risk_job_ids: ['pack'] } });
     expect(region('Power')).toHaveTextContent('Guess: back at about 1:05 PM');
+    expect(region('Generator')).toHaveTextContent('₹600for the rest of the cut');
     expect(region('Generator')).not.toHaveTextContent(/shortest|example/i);
     expect(region('Generator')).toHaveTextContent('Still at risk: Pack online orders. At ₹350 an hour. Depends on the guessed return time.');
   });
