@@ -30,15 +30,10 @@ describe('Home page', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Which orders can I still deliver?'));
   });
 
-  it('shows a phone number only when the build provides one', () => {
-    vi.stubEnv('VITE_DEMO_PHONE', '');
-    const { unmount } = render(<App />);
-    expect(screen.getByText('Phone demo')).toBeInTheDocument();
-    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
-    unmount();
-
-    vi.stubEnv('VITE_DEMO_PHONE', '+00 000 000');
+  it('switches the replan example between the original and replanned day', () => {
     render(<App />);
-    expect(screen.getByRole('link', { name: '+00 000 000' })).toHaveAttribute('href', 'tel:+00000000');
+    expect(screen.getByText('Every order is packed and delivered by 2:15 pm.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Original plan' }));
+    expect(screen.getByText('Machine work stops at 9:15 and everything after it waits.')).toBeInTheDocument();
   });
 });

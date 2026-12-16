@@ -81,17 +81,7 @@
 .gh-heading p { max-width: 34em; color: var(--gh-soft); }
 .gh-card { margin-top: 40px; padding: clamp(22px, 3vw, 48px); border: 1px solid var(--gh-line); border-radius: 32px; background: #fff; }
 
-/* Outage lengths, drawn to one scale: 216 minutes fills the row */
-.gh-outages dl { display: grid; gap: 36px; }
-.gh-outages dl > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 12px 24px; }
-.gh-outages dt { font-weight: 600; }
-.gh-outages dd b { font-family: 'Hedvig Letters Serif', Georgia, serif; font-size: 1.7em; font-weight: 400; letter-spacing: -0.02em; }
-.gh-outages .gh-arches { grid-column: 1 / -1; }
-.gh-outages dl > div:last-child .gh-arches { width: calc(100% * 46 / 216); }
-.gh-outages .gh-arch-lit { display: none; }
-.gh-outages .gh-note { max-width: 46em; margin-top: 32px; }
-
-/* Asha's day */
+/* The replan example */
 .gh-legend { display: flex; flex-wrap: wrap; gap: 10px 30px; }
 .gh-legend span { display: inline-flex; align-items: center; gap: 10px; }
 .gh-legend i { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--gh-ink); border-radius: 9px; background: #fff; }
@@ -106,39 +96,23 @@
 .gh-hours span:nth-child(3) { padding-left: 10px; color: var(--gh-ink); font-weight: 600; }
 
 .gh-hours span:last-child { transform: translateX(-100%); }
-.gh-lanes { position: relative; display: grid; gap: 18px; padding-bottom: 20px; }
-.gh-lane h3 { display: inline-block; margin-bottom: 8px; font-size: 1.1em; }
-.gh-lane ol { position: relative; height: 76px; }
+.gh-lane { position: relative; height: 84px; margin-bottom: 22px; }
 .gh-block { position: absolute; inset: 0 auto 0 calc(var(--start) * 100% + 2px); display: flex; align-items: center; justify-content: center; gap: 5px; width: calc(var(--size) * 100% - 4px); padding: 0; border: 2px solid var(--gh-ink); border-radius: 14px; background: #fff; font-size: 0.84em; font-weight: 600; letter-spacing: -0.01em; line-height: 1.1; text-align: center; }
 .gh-block-power { background: var(--gh-marigold); }
 .gh-block svg { flex: none; }
 .gh-block-stopped { border: 2px dashed var(--gh-marigold); background: transparent; color: #ffd27a; }
+.gh-block { transition: background-color .4s, border-color .4s, color .4s; }
 .gh-block-held { border: 2px dashed #8d9893; background: #f4f5f1; color: var(--gh-soft); }
 .gh-results { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; margin-top: 26px; padding-top: 28px; border-top: 1px solid var(--gh-line); }
 .gh-results h3 { display: flex; align-items: center; gap: 12px; }
 .gh-results h3::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: #1c7a4d; }
 .gh-results div:last-child h3::before { border-radius: 2px; background: var(--gh-saffron); transform: rotate(45deg); }
-.gh-day .gh-note { margin-top: 26px; }
 
 /* Steps */
 .gh-steps { counter-reset: step; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 44px; border-top: 2px solid var(--gh-ink); }
 .gh-steps li { counter-increment: step; padding: 26px 36px 0 0; }
 .gh-steps li::before { content: counter(step); display: block; margin-bottom: 14px; color: #b84300; font: 400 2.6em/1 'Hedvig Letters Serif', Georgia, serif; }
 .gh-steps p { margin-top: 8px; color: var(--gh-soft); }
-
-/* Phone agent */
-.gh-phone { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 40px 64px; padding: clamp(28px, 5vw, 84px); border-radius: 40px; background: var(--gh-night); color: #fff; }
-.gh-phone h2 + p { max-width: 26em; margin-top: 20px; color: #d3e0da; }
-.gh .gh-button-gold { margin-top: 32px; min-height: 72px; border-color: var(--gh-marigold); background: var(--gh-marigold); color: var(--gh-ink); font-size: 1.45em; }
-.gh .gh-button-gold:hover { background: #ffc558; }
-.gh-phone a:focus-visible { outline-color: #fff; }
-.gh .gh-phone-demo { display: inline-flex; align-items: center; gap: 12px; margin-top: 32px; padding: 14px 28px; border: 2px solid var(--gh-marigold); border-radius: 999px; color: var(--gh-marigold); font-size: 1.25em; font-weight: 600; }
-.gh-phone figure { display: grid; gap: 14px; }
-.gh-phone figcaption { color: #b4c8c0; }
-.gh-phone figure p { display: grid; gap: 2px; width: fit-content; max-width: 90%; padding: 16px 24px; border-radius: 26px 26px 26px 8px; background: #fff; color: var(--gh-ink); }
-.gh-phone figure b { font-size: 0.85em; font-weight: 600; color: var(--gh-soft); }
-.gh-phone figure .gh-says-caller { justify-self: end; border-radius: 26px 26px 8px 26px; background: var(--gh-marigold); }
-.gh-phone .gh-says-caller b { color: #5a3300; }
 
 .gh-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; padding-block: 56px 44px; }
 .gh-footer p:first-child { font-weight: 650; }
@@ -151,7 +125,7 @@
 
 @media (max-width: 900px) {
   .gh-header nav { display: none; }
-  .gh-phone, .gh-steps { grid-template-columns: 1fr; }
+  .gh-steps, .gh-problems { grid-template-columns: 1fr; }
   .gh-steps li { padding-right: 0; }
 }
 @media (max-width: 760px) {
@@ -162,27 +136,42 @@
   .gh-strip li .gh-arches { width: calc(100% * var(--minutes) / 195); }
   .gh-strip li div, .gh-strip li:first-child div { padding: 8px 0 0; }
   .gh-strip li:not(.gh-strip-off)::before { display: none; }
-  .gh-outages dl > div { grid-template-columns: 1fr; gap: 4px; }
-  .gh-outages .gh-arches { margin-top: 10px; }
   .gh-card { margin-top: 28px; padding: 22px 18px; border-radius: 26px; }
   .gh-results { grid-template-columns: 1fr; }
-  .gh-phone { border-radius: 30px; }
+  .gh-cta { border-radius: 30px; }
   .gh .gh-button-gold { min-height: 64px; padding-inline: 20px; font-size: 1.2em; }
-}
-@media (max-width: 1240px) {
-  /* The day runs downwards, with the two plans side by side */
-  .gh-timeline { --day: 640px; display: grid; grid-template-columns: 50px 1fr; padding-top: 40px; }
-  .gh-cut { inset: calc(40px + var(--start) * var(--day)) 0 auto 0; width: auto; height: calc(var(--size) * var(--day)); border-radius: 12px; }
-  .gh-cut b { display: none; }
-  .gh-hours { height: var(--day); }
-  .gh-hours span, .gh-hours span:nth-child(n) { left: 6px; top: calc(var(--start) * var(--day)); padding: 0; transform: none; font-size: 15px; }
-  .gh-hours span:nth-child(2) { color: #fff; }
-  .gh-lanes { grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 6px 0 0; }
-  .gh-lane h3 { position: absolute; top: -36px; font-size: 1em; }
-  .gh-lane ol { height: var(--day); }
-  .gh-block { inset: calc(var(--start) * var(--day) + 1px) 0 auto 0; width: auto; height: calc(var(--size) * var(--day) - 2px); border-radius: 10px; font-size: 15px; }
 }
 @media (max-width: 600px) {
   .gh-home-link { margin-right: 0; padding: 7px 11px; }
   .gh-home-link + .breadcrumbs > :not(b) { display: none; }
 }
+
+/* Problem cards */
+.gh-problems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 40px 0 0; padding: 0; list-style: none; }
+.gh-problem { display: grid; align-content: start; gap: 12px; padding: 30px; border: 1px solid var(--gh-line); border-radius: 28px; background: #fff; transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.gh-problem:hover { transform: translateY(-4px); border-color: #c9cdc5; box-shadow: 0 18px 40px -28px rgb(19 32 28 / .35); }
+.gh-problem svg { color: var(--gh-saffron); }
+.gh-problem p { color: var(--gh-soft); }
+
+/* Replan toggle */
+.gh-day-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 30px; }
+.gh-toggle { display: inline-flex; padding: 5px; border: 1px solid var(--gh-line); border-radius: 999px; background: #f4f5f1; }
+.gh-toggle button { position: relative; padding: 10px 22px; border: 0; border-radius: 999px; background: none; color: var(--gh-soft); font: inherit; font-size: .9em; font-weight: 600; cursor: pointer; }
+.gh-toggle button[aria-pressed='true'] { color: #fff; }
+.gh-toggle button > span:not(.gh-toggle-pill) { position: relative; }
+.gh-toggle-pill { position: absolute; inset: 0; border-radius: 999px; background: var(--gh-ink); }
+.gh-toggle button:focus-visible { outline: 3px solid #b84300; outline-offset: 2px; }
+.gh-results .gh-bad.gh-bad h3::before { border-radius: 2px; background: #a8321b; transform: none; }
+
+/* Steps with icons */
+.gh-steps li { transition: transform .25s ease; }
+.gh-steps li::before { display: none; }
+.gh-step-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 16px; border-radius: 15px; background: var(--gh-marigold); color: var(--gh-ink); }
+
+/* Closing call to action */
+.gh-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px 48px; padding: clamp(32px, 5vw, 80px); border-radius: 40px; background: var(--gh-night); color: #fff; }
+.gh-cta h2 { max-width: 16em; }
+.gh .gh-button-gold { min-height: 64px; border-color: var(--gh-marigold); background: var(--gh-marigold); color: var(--gh-ink); font-size: 1.1em; }
+.gh .gh-button-gold:hover { background: #ffc558; }
+.gh-cta a:focus-visible { outline-color: #fff; }
+@media (max-width: 760px) { .gh-block { font-size: .62em; border-radius: 9px; } .gh-block svg { display: none; } .gh-cut b { font-size: .8em; } }

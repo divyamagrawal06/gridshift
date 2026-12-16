@@ -26,6 +26,7 @@ type Workspace = {
   runOptimize: () => Promise<Schedule | null>; runEvaluation: () => Promise<void>;
   addOutage: (outage: Outage) => Promise<void>; simulateOutage: () => Promise<void>;
   importCsv: (file: File) => void; addTask: (task: Task) => void; removeTask: (id: string) => void;
+  setDependencies: (id: string, dependencies: string[]) => void;
   /** Backup-power answer from BackupCard (PR #3). While it recommends a run, Schedule previews that plan. */
   backupPlan: BackupPlan | null; setBackupPlan: (plan: BackupPlan | null) => void; exportWorkspace: () => void;
 };
@@ -157,6 +158,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const addTask = useCallback((task: Task) => { setWorkflow(w => ({ ...w, tasks: [...w.tasks, task] })); notify('Task added. Optimize to place it.'); }, [notify]);
   const removeTask = useCallback((id: string) => setWorkflow(w => ({ ...w, tasks: unlinkTask(w.tasks, id) })), []);
+  const setDependencies = useCallback((id: string, dependencies: string[]) => setWorkflow(w => ({ ...w, tasks: w.tasks.map(t => t.id === id ? { ...t, dependencies } : t) })), []);
 
   // Same export as main's App.tsx (PR #3): the workflow, schedule and import count as a JSON download.
   const exportWorkspace = useCallback(() => {
@@ -170,8 +172,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Workspace>(() => ({
     workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts,
-    dismissToast, notify, runOptimize, runEvaluation, addOutage, simulateOutage, importCsv, addTask, removeTask, backupPlan, setBackupPlan, exportWorkspace,
-  }), [workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts, dismissToast, notify, runOptimize, runEvaluation, addOutage, simulateOutage, importCsv, addTask, removeTask, backupPlan, exportWorkspace]);
+    dismissToast, notify, runOptimize, runEvaluation, addOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, setBackupPlan, exportWorkspace,
+  }), [workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts, dismissToast, notify, runOptimize, runEvaluation, addOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, exportWorkspace]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { House, Phone, Zap } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
+import { ArrowRight, CalendarClock, House, ListChecks, PlugZap, Shuffle, TimerOff, TrendingDown, Zap } from 'lucide-react';
 import './home.css';
 
 const PLANNER_HASH = '#planner';
@@ -25,15 +26,25 @@ export function HomeLink() {
   return <a className="gh-home-link" href="#home"><House size={15} aria-hidden="true" />Home</a>;
 }
 
+const ease = [0.2, 0.8, 0.2, 1] as const;
+
+/** Fades and lifts its content in the first time it scrolls into view. Reduced motion is handled by MotionConfig in App. */
+function Reveal({ children, delay = 0, className, as = 'div' }: { children: ReactNode; delay?: number; className?: string; as?: 'div' | 'li' }) {
+  const Tag = as === 'li' ? motion.li : motion.div;
+  return <Tag className={className} initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.6, delay, ease }}>{children}</Tag>;
+}
+
 // One arch stands for 15 minutes everywhere on this page. Lit means power is on.
 const ARCH_WIDTH = 40;
 const ARCH_HEIGHT = 54;
 const ARCH_MINUTES = 15;
 
+/** Simple, business-neutral motifs: a bolt, a plug and a bulb. */
 function Motif({ kind }: { kind: number }) {
   if (kind === 1) return <path className="gh-motif-fill" d="M22 18 13 34h6l-1.5 11L27 28h-6.2z" />;
-  if (kind === 2) return <g><path className="gh-motif-fill" d="M10 42v-6.5c-3-5 1.5-10.5 10-10.5s13 5.5 10 10.5V42z" /><path className="gh-motif-cut" d="m15 29 2.5 5m2.5-6 2.5 5m2-4.5 2 4" /></g>;
-  return <g><path className="gh-motif-line" d="M20 46V22" /><path className="gh-motif-fill" d="M20 15c3 3 3 6 0 9-3-3-3-6 0-9zm1 15c.5-4 2.5-6 6.5-6.5 0 4-2 6.5-6.5 6.5zm-2 0c-.5-4-2.5-6-6.5-6.5 0 4 2 6.5 6.5 6.5zm2 9c.5-4 2.5-6 6.5-6.5 0 4-2 6.5-6.5 6.5zm-2 0c-.5-4-2.5-6-6.5-6.5 0 4 2 6.5 6.5 6.5z" /></g>;
+  if (kind === 2) return <g><path className="gh-motif-line" d="M17 18v7m6-7v7M20 38v8" /><rect className="gh-motif-fill" x="13" y="24" width="14" height="14" rx="3" /></g>;
+  return <g><circle className="gh-motif-fill" cx="20" cy="28" r="8" /><rect className="gh-motif-fill" x="16.5" y="37" width="7" height="6" rx="1.5" /></g>;
 }
 
 function Arches({ minutes, offset = 0, off = false, className = '' }: { minutes: number; offset?: number; off?: boolean; className?: string }) {
@@ -50,112 +61,122 @@ function Arches({ minutes, offset = 0, off = false, className = '' }: { minutes:
   </svg>;
 }
 
-type Block = { name: string; start: number; minutes: number; power?: boolean; state?: 'stopped' | 'held' };
+type Block = { id: string; name: string; start: number; minutes: number; power?: boolean; state?: 'stopped' | 'held' };
 
 // The example starts at 8:00 am. Times below are minutes after that.
 const DAY_MINUTES = 375;
 const CUT = { start: 75, minutes: 120 };
-const morningPlan: Block[] = [
-  { name: 'Prep dough', start: 0, minutes: 45 },
-  { name: 'Bake', start: 45, minutes: 30, power: true },
-  { name: 'Oven stops', start: 75, minutes: 60, state: 'stopped' },
-  { name: 'Pack orders', start: 135, minutes: 60, state: 'held' },
-  { name: 'Deliver', start: 195, minutes: 60, state: 'held' },
-  { name: 'Messages', start: 255, minutes: 30, state: 'held' },
-  { name: 'Accounts', start: 285, minutes: 45, state: 'held' },
+const before: Block[] = [
+  { id: 'prep', name: 'Prepare', start: 0, minutes: 45 },
+  { id: 'make', name: 'Machine work', start: 45, minutes: 30, power: true },
+  { id: 'make2', name: 'Machine stops', start: 75, minutes: 60, state: 'stopped' },
+  { id: 'pack', name: 'Pack orders', start: 135, minutes: 60, state: 'held' },
+  { id: 'deliver', name: 'Deliver', start: 195, minutes: 60, state: 'held' },
+  { id: 'calls', name: 'Calls', start: 255, minutes: 30, state: 'held' },
+  { id: 'accounts', name: 'Accounts', start: 285, minutes: 45, state: 'held' },
 ];
-const newPlan: Block[] = [
-  { name: 'Prep dough', start: 0, minutes: 45 },
-  { name: 'Bake', start: 45, minutes: 30, power: true },
-  { name: 'Messages', start: 75, minutes: 30 },
-  { name: 'Accounts', start: 105, minutes: 45 },
-  { name: 'Finish baking', start: 195, minutes: 60, power: true },
-  { name: 'Pack orders', start: 255, minutes: 60 },
-  { name: 'Deliver', start: 315, minutes: 60 },
+const after: Block[] = [
+  { id: 'prep', name: 'Prepare', start: 0, minutes: 45 },
+  { id: 'make', name: 'Machine work', start: 45, minutes: 30, power: true },
+  { id: 'calls', name: 'Calls', start: 75, minutes: 30 },
+  { id: 'accounts', name: 'Accounts', start: 105, minutes: 45 },
+  { id: 'make2', name: 'Finish machine work', start: 195, minutes: 60, power: true },
+  { id: 'pack', name: 'Pack orders', start: 255, minutes: 60 },
+  { id: 'deliver', name: 'Deliver', start: 315, minutes: 60 },
 ];
 const clock = (minutes: number) => { const hour = 8 + Math.floor(minutes / 60); return `${hour > 12 ? hour - 12 : hour}:${String(minutes % 60).padStart(2, '0')}`; };
 const place = (start: number, minutes: number) => ({ '--start': start / DAY_MINUTES, '--size': minutes / DAY_MINUTES }) as React.CSSProperties;
 
-function Lane({ title, blocks }: { title: string; blocks: Block[] }) {
-  return <div className="gh-lane"><h3>{title}</h3><ol>
-    {blocks.map(block => <li key={block.start} className={`gh-block ${block.power ? 'gh-block-power' : ''} ${block.state ? `gh-block-${block.state}` : ''}`} style={place(block.start, block.minutes)}>
-      {block.power && <Zap size={17} fill="currentColor" aria-hidden="true" />}<span>{block.name}</span>
-      <span className="gh-sr">, {clock(block.start)} to {clock(block.start + block.minutes)}{block.power ? ', needs power' : ''}{block.state === 'held' ? ', held up because the baking is not finished' : ''}</span>
-    </li>)}
-  </ol></div>;
+function Replan() {
+  const [replanned, setReplanned] = useState(true);
+  const blocks = replanned ? after : before;
+  return <div className="gh-card gh-day">
+    <div className="gh-day-bar">
+      <div className="gh-toggle" role="group" aria-label="Which plan to show">
+        {[false, true].map(value => <button key={String(value)} type="button" aria-pressed={replanned === value} onClick={() => setReplanned(value)}>
+          {replanned === value && <motion.span layoutId="gh-toggle-pill" className="gh-toggle-pill" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+          <span>{value ? 'After replanning' : 'Original plan'}</span>
+        </button>)}
+      </div>
+      <div className="gh-legend"><span><i className="gh-key-power"><Zap size={14} fill="currentColor" aria-hidden="true" /></i>Needs power</span><span><i />No power needed</span><span><i className="gh-key-cut" />Power cut</span></div>
+    </div>
+    <div className="gh-timeline">
+      <div className="gh-cut" style={place(CUT.start, CUT.minutes)}><b>No power</b></div>
+      <div className="gh-hours" aria-hidden="true">{[0, 75, 195, 375].map(minute => <span key={minute} style={place(minute, 0)}>{clock(minute)}</span>)}</div>
+      <ol className="gh-lane" aria-live="polite">
+        {blocks.map(block => <motion.li key={block.id} layout transition={{ duration: 0.55, ease }}
+          className={`gh-block ${block.power ? 'gh-block-power' : ''} ${block.state ? `gh-block-${block.state}` : ''}`} style={place(block.start, block.minutes)}>
+          {block.power && <Zap size={15} fill="currentColor" aria-hidden="true" />}<span>{block.name}</span>
+          <span className="gh-sr">, {clock(block.start)} to {clock(block.start + block.minutes)}{block.power ? ', needs power' : ''}{block.state === 'held' ? ', held up by the cut' : ''}</span>
+        </motion.li>)}
+      </ol>
+    </div>
+    <motion.div key={String(replanned)} className="gh-results" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }}>
+      {replanned
+        ? <><div><h3>On time</h3><p>Every order is packed and delivered by 2:15 pm.</p></div><div><h3>Nothing wasted</h3><p>Calls and accounts fill the two hours without power.</p></div></>
+        : <><div className="gh-bad"><h3>Stuck</h3><p>Machine work stops at 9:15 and everything after it waits.</p></div><div className="gh-bad"><h3>Idle</h3><p>Two hours pass with work that could have been done.</p></div></>}
+    </motion.div>
+  </div>;
 }
 
+const problems = [
+  { icon: TimerOff, title: 'Work stops mid-task', text: 'A cut halts anything that runs on a machine, and there is no plan for what to do instead.' },
+  { icon: Shuffle, title: 'The order falls apart', text: 'Some jobs wait on others. Moving one by hand breaks the ones that follow it.' },
+  { icon: TrendingDown, title: 'Deadlines slip', text: 'By the time power is back, it can be too late to save the orders due today.' },
+];
+
+const steps = [
+  { icon: ListChecks, title: 'List your work', text: 'Add your jobs, how long they take, when they are due and which need power.' },
+  { icon: PlugZap, title: 'Set the order', text: 'Link the jobs that have to wait for others. You decide the order, not the app.' },
+  { icon: CalendarClock, title: 'Replan on a cut', text: 'Report the cut. GridShift moves power jobs after it and fills the gap with the rest.' },
+];
+
 export default function Home() {
-  const phone = import.meta.env.VITE_DEMO_PHONE?.trim();
   return <div className="gh" id="home">
     <header className="gh-header gh-wrap">
       <a className="gh-brand" href="#home"><span><Zap size={20} fill="currentColor" aria-hidden="true" /></span>GridShift</a>
-      <nav aria-label="Page sections"><a href="#asha">Example</a><a href="#how">How it works</a><a href="#phone">Phone agent</a></nav>
+      <nav aria-label="Page sections"><a href="#problem">The problem</a><a href="#replan">Replanning</a><a href="#how">How it works</a></nav>
       <a className="gh-button gh-button-small" href={PLANNER_HASH}>Open planner</a>
     </header>
 
     <main>
       <section className="gh-hero" aria-labelledby="gh-title">
-        <div className="gh-wrap gh-hero-copy">
+        <motion.div className="gh-wrap gh-hero-copy" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease }}>
           <h1 id="gh-title"><span>The power’s gone.</span> <span>Which orders can I still deliver?</span></h1>
-          <p>GridShift replans a small shop’s day around a power cut. See what to do now, what can wait and how to save the rest.</p>
-          <div className="gh-actions"><a className="gh-button" href={PLANNER_HASH}>Open the planner</a><a className="gh-button gh-button-light" href="#phone"><Phone size={19} aria-hidden="true" />Try the phone agent</a></div>
-        </div>
-        <ol className="gh-strip" aria-label="Example: one morning at a small bakery">
-          <li style={{ '--minutes': 75 } as React.CSSProperties}><Arches minutes={75} /><div><b>8:00, power on</b><p>Prep the dough and start baking.</p></div></li>
-          <li className="gh-strip-off" style={{ '--minutes': 120 } as React.CSSProperties}><Arches minutes={120} offset={5} off /><div><b>9:15, power cut</b><p>Answer messages and do the accounts.</p></div></li>
-          <li style={{ '--minutes': 195 } as React.CSSProperties}><Arches minutes={195} offset={13} /><div><b>11:15, power back</b><p>Finish baking, pack and deliver. The orders still go out on time.</p></div></li>
+          <p>GridShift replans a small business’s day around power cuts, so work that needs power waits and everything else keeps moving.</p>
+          <div className="gh-actions"><a className="gh-button" href={PLANNER_HASH}>Open the planner<ArrowRight size={18} aria-hidden="true" /></a><a className="gh-button gh-button-light" href="#replan">See a replan</a></div>
+        </motion.div>
+        <ol className="gh-strip" aria-label="Example: one working morning with a power cut">
+          <li style={{ '--minutes': 75 } as React.CSSProperties}><Arches minutes={75} /><div><b>8:00, power on</b><p>Start the work that needs machines.</p></div></li>
+          <li className="gh-strip-off" style={{ '--minutes': 120 } as React.CSSProperties}><Arches minutes={120} offset={5} off /><div><b>9:15, power cut</b><p>Switch to calls, packing and accounts.</p></div></li>
+          <li style={{ '--minutes': 195 } as React.CSSProperties}><Arches minutes={195} offset={13} /><div><b>11:15, power back</b><p>Finish the machine work and deliver on time.</p></div></li>
         </ol>
-        <p className="gh-wrap gh-note gh-strip-note">Example day at a small bakery. Each arch is 15 minutes.</p>
       </section>
 
-      <section className="gh-section gh-wrap" aria-labelledby="gh-problem">
-        <div className="gh-heading"><h2 id="gh-problem">Delhi’s power utilities reported 32,697 outages in 2024–25.</h2><p>About 35% were planned shutdowns. A typical one lasted most of a morning.</p></div>
-        <div className="gh-card gh-outages">
-          <dl>
-            <div><dt>Planned shutdowns</dt><dd><b>3.6 hours</b> median</dd><Arches minutes={216} off className="gh-still" /></div>
-            <div><dt>Unplanned outages</dt><dd><b>46 minutes</b> median</dd><Arches minutes={46} off className="gh-still" /></div>
-          </dl>
-          <p className="gh-note">Each dark arch is 15 minutes without power. These are outages reported by the utilities, not counts per household. One utility’s data covers only April to August 2024.</p>
-        </div>
+      <section className="gh-section gh-wrap" id="problem" aria-labelledby="gh-problem">
+        <Reveal className="gh-heading"><h2 id="gh-problem">Power cuts break a small business’s day.</h2><p>Shops, workshops, tailors, print shops and kitchens plan around machines that need power. When it goes, the plan stops making sense.</p></Reveal>
+        <ul className="gh-problems">
+          {problems.map((p, i) => <Reveal as="li" key={p.title} delay={i * 0.1} className="gh-problem"><p.icon size={26} aria-hidden="true" /><h3>{p.title}</h3><p>{p.text}</p></Reveal>)}
+        </ul>
       </section>
 
-      <section className="gh-section gh-wrap" id="asha" aria-labelledby="gh-asha">
-        <div className="gh-heading"><h2 id="gh-asha">Asha runs a small bakery. At 9:15 the power goes.</h2><p>What’s the cheapest way to save the rest of her day? Here it costs nothing: do the messages and accounts during the cut, then finish baking.</p></div>
-        <div className="gh-card gh-day">
-          <div className="gh-legend"><span><i className="gh-key-power"><Zap size={14} fill="currentColor" aria-hidden="true" /></i>Needs power</span><span><i />No power needed</span><span><i className="gh-key-cut" />Power cut</span></div>
-          <div className="gh-timeline">
-            <div className="gh-cut" style={place(CUT.start, CUT.minutes)}><b>No power</b></div>
-            <div className="gh-hours" aria-hidden="true">{[0, 75, 195, 315, 375].map(minute => <span key={minute} style={place(minute, 0)}>{clock(minute)}</span>)}</div>
-            <div className="gh-lanes"><Lane title="Morning plan" blocks={morningPlan} /><Lane title="New plan" blocks={newPlan} /></div>
-          </div>
-          <div className="gh-results">
-            <div><h3>On time</h3><p>Online orders are out by 2:15 pm. They are due by 5 pm.</p></div>
-            <div><h3>At risk</h3><p>The bread due at 1 pm, if power is not back by noon.</p></div>
-          </div>
-          <p className="gh-note">This is an example with made-up times. Your plan uses your own jobs and deadlines.</p>
-        </div>
+      <section className="gh-section gh-wrap" id="replan" aria-labelledby="gh-replan">
+        <Reveal className="gh-heading"><h2 id="gh-replan">One cut, two plans.</h2><p>Switch between the plans to see how a two-hour cut is handled. Power work moves after the cut, and the gap is filled with work that doesn’t need power.</p></Reveal>
+        <Reveal delay={0.1}><Replan /></Reveal>
       </section>
 
       <section className="gh-section gh-wrap" id="how" aria-labelledby="gh-how">
-        <div className="gh-heading"><h2 id="gh-how">How it works</h2></div>
+        <Reveal className="gh-heading"><h2 id="gh-how">How it works</h2></Reveal>
         <ol className="gh-steps">
-          <li><h3>Tell it your day</h3><p>List the jobs, how long they take, when they are due and which ones need power.</p></li>
-          <li><h3>Report the cut</h3><p>Say when the power went and when you expect it back.</p></li>
-          <li><h3>Get the new plan</h3><p>See what to do now, what waits, and which orders are at risk.</p></li>
+          {steps.map((s, i) => <Reveal as="li" key={s.title} delay={i * 0.12}><span className="gh-step-icon"><s.icon size={22} aria-hidden="true" /></span><h3>{s.title}</h3><p>{s.text}</p></Reveal>)}
         </ol>
       </section>
 
-      <section className="gh-section gh-wrap" id="phone" aria-labelledby="gh-phone">
-        <div className="gh-phone">
-          <div><h2 id="gh-phone">No app needed. Just call.</h2><p>Tell the phone agent the power has gone, in Hindi or English. It tells you what to do next.</p>
-            {phone ? <a className="gh-button gh-button-gold" href={`tel:${phone.replace(/[^+\d]/g, '')}`}><Phone size={24} aria-hidden="true" />{phone}</a> : <p className="gh-phone-demo"><Phone size={24} aria-hidden="true" />Phone demo</p>}
-          </div>
-          <figure><figcaption>Example call</figcaption><p className="gh-says-caller"><b>Asha</b><span lang="hi-Latn">Bijli chali gayi.</span></p><p><b>GridShift</b><span>Answer your messages now. Finish baking when the power is back.</span></p></figure>
-        </div>
+      <section className="gh-section gh-wrap" aria-labelledby="gh-cta">
+        <Reveal className="gh-cta"><h2 id="gh-cta">Plan tomorrow around the power you have.</h2><a className="gh-button gh-button-gold" href={PLANNER_HASH}>Open the planner<ArrowRight size={20} aria-hidden="true" /></a></Reveal>
       </section>
     </main>
 
-    <footer className="gh-footer gh-wrap"><p>GridShift</p><p>Planning runs on AWS. Voice by Sarvam AI.</p><a href={PLANNER_HASH}>Open the planner</a></footer>
+    <footer className="gh-footer gh-wrap"><p>GridShift</p><p>Planning runs on AWS.</p><a href={PLANNER_HASH}>Open the planner</a></footer>
   </div>;
 }

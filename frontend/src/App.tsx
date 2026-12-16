@@ -3,7 +3,12 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { MotionConfig } from 'motion/react';
 import Home from './Home';
 
-const AppSection = lazy(() => import('./app/AppSection'));
+// If the planner chunk fails to load (an open tab holding an old build or an outdated dev bundle),
+// reload once to fetch the current one instead of leaving a blank page.
+const AppSection = lazy(() => import('./app/AppSection').then(module => { sessionStorage.removeItem('gridshift-chunk-retry'); return module; }).catch(error => {
+  if (!sessionStorage.getItem('gridshift-chunk-retry')) { sessionStorage.setItem('gridshift-chunk-retry', '1'); window.location.reload(); return new Promise<never>(() => {}); }
+  throw error;
+}));
 
 /** Shown while the app chunk loads; matches the app background so there is no flash. */
 function Loading() {
