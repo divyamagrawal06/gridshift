@@ -13,8 +13,11 @@ from mangum import Mangum
 from pydantic import ValidationError
 
 from .evaluation import evaluate_scenario
+from .calls import router as calls_router
 from .models import OutageWindow, ScheduleResult
+from .notices import router as notices_router
 from .reschedule import reschedule_for_outage
+from .scheduled import with_tasks
 from .scheduler import optimize_schedule
 from .validation import validate_workflow
 from .voice import router as voice_router
@@ -159,5 +162,7 @@ def reschedule(payload: dict[str, Any]) -> dict:
 
 
 app.include_router(voice_router)
+app.include_router(calls_router)
+app.include_router(notices_router)
 
-handler = Mangum(app, lifespan="off")
+handler = with_tasks(Mangum(app, lifespan="off"))

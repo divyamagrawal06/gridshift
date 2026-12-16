@@ -1,0 +1,69 @@
+/* One amber hue, light to dark. Checked for even lightness steps and 2:1 contrast of the lightest step on white. */
+.cuts-band-0 { background: #f1f4f2; }
+.cuts-band-1 { background: #e9a14e; }
+.cuts-band-2 { background: #cf7d24; }
+.cuts-band-3 { background: #a85c14; }
+.cuts-band-4 { background: #7d420f; }
+.cuts-band-5 { background: #522a0a; }
+
+.cuts-card { color: #264237; }
+.cuts-card h2 { font-size: 17px; line-height: 1.35; }
+.cuts-card h3 { margin: 0 0 10px; font: 600 12px 'DM Sans', sans-serif; color: #3a5347; }
+.cuts-intro { margin: 8px 0 16px; font-size: 12px; line-height: 1.5; color: #5d6d66; }
+.cuts-empty { margin: 0; padding: 22px 0; font-size: 13px; line-height: 1.5; color: #5d6d66; }
+.cuts-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.cuts-days { display: flex; gap: 6px; margin-bottom: 14px; }
+.cuts-days button { min-height: 32px; padding: 0 12px; border: 1px solid #d5dfd9; border-radius: 8px; background: #fff; color: #3d5a4d; font-size: 12px; font-weight: 600; }
+.cuts-days button[aria-pressed='true'] { background: #145b48; border-color: #145b48; color: #fff; }
+
+.cuts-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 34px; }
+.cuts-map, .cuts-list { min-width: 0; }
+.cuts-scroll { position: relative; overflow-x: auto; margin: 0 -2px; padding-bottom: 2px; }
+.cuts-scroll table { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.cuts-scroll th { font-size: 11px; font-weight: 500; color: #5d6d66; }
+.cuts-scroll thead th { min-width: 24px; padding: 0 0 4px; text-align: left; vertical-align: bottom; font-variant-numeric: tabular-nums; }
+.cuts-scroll thead th small { margin-left: 2px; font-size: 9px; }
+.cuts-scroll thead th:first-child, .cuts-scroll tbody th { position: sticky; left: 0; z-index: 1; width: 104px; background: #fff; text-align: left; }
+.cuts-scroll td { padding: 0; }
+.cuts-cell { display: block; width: 100%; height: 24px; padding: 0; border: 0; border-radius: 3px; }
+button.cuts-cell[aria-current] { outline: 2px solid #18332d; outline-offset: 1px; }
+button.cuts-cell:focus-visible { outline: 3px solid #1b64be; outline-offset: 1px; }
+
+.cuts-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 11px; color: #5d6d66; }
+.cuts-legend li { display: flex; align-items: center; gap: 6px; }
+.cuts-legend i { width: 14px; height: 14px; border-radius: 3px; }
+
+.cuts-readout { min-height: 124px; margin-top: 14px; padding: 12px 14px; border-radius: 9px; background: #f6f9f7; font-size: 12px; }
+.cuts-readout b { margin-right: 8px; font-size: 15px; font-weight: 700; color: #18332d; }
+.cuts-readout > span { color: #5d6d66; }
+.cuts-readout ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.cuts-readout li { display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; gap: 12px; padding: 2px 0; color: #3a5347; }
+.cuts-readout li span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.cuts-note { display: flex; gap: 6px; margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: #5d6d66; }
+.cuts-note svg { flex: none; margin-top: 2px; }
+
+.cuts-list ol { margin: 0; padding: 0; list-style: none; }
+.cuts-list ol.all { max-height: 420px; overflow-y: auto; padding-right: 8px; }
+.cuts-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid #e8eeea; }
+.cuts-list li b { display: block; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.cuts-list li span { display: block; margin-top: 3px; font-size: 12px; color: #5d6d66; }
+.cuts-list li strong { flex: none; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cuts-list .text-button { min-height: 32px; margin: 8px 0 0 -5px; font-size: 12px; }
+
+.cuts-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-top: 18px; padding-top: 13px; border-top: 1px solid #e8eeea; font-size: 12px; color: #5d6d66; }
+.cuts-footer a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #246b54; }
+
+@media (max-width: 1000px) {
+  .cuts-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+@media (max-width: 520px) {
+  .cuts-card .panel-header { flex-wrap: wrap; }
+  .cuts-scroll thead th:first-child, .cuts-scroll tbody th { width: 82px; font-size: 10px; }
+  .cuts-scroll thead th { vertical-align: top; }
+  .cuts-scroll thead th small { display: block; margin: 0; }
+  .cuts-cell { height: 26px; }
+}
+@media (forced-colors: active) {
+  .cuts-cell, .cuts-legend i { forced-color-adjust: none; }
+}

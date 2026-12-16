@@ -1,0 +1,281 @@
+{
+ "fetched_at": "2026-12-16T22:46:20+05:30",
+ "skipped_rows": 0,
+ "days": {
+  "2026-12-18": {
+   "fetched_at": "2026-12-16T22:46:20+05:30",
+   "cuts": [
+    {
+     "district": "MODEL TOWN",
+     "zone": "402",
+     "reason": "FAULTY ASSET RECTIFICATION DT REPLACEMENT",
+     "area": "PART OF GUJRAWALA",
+     "start": "2026-12-18T11:00:00+05:30",
+     "end": "2026-12-18T14:00:00+05:30",
+     "minutes": 180,
+     "consumers": 526
+    },
+    {
+     "district": "SHALIMARBAGH",
+     "zone": "414",
+     "reason": "FAULTY ASSET RECTIFICATION GO REPLACEMENT",
+     "area": "PART OF AJEET VIHAR",
+     "start": "2026-12-18T09:30:00+05:30",
+     "end": "2026-12-18T13:30:00+05:30",
+     "minutes": 240,
+     "consumers": 976
+    },
+    {
+     "district": "KESAHAVPURAM",
+     "zone": "422",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF BHASKAR BHAWAN",
+     "start": "2026-12-18T09:30:00+05:30",
+     "end": "2026-12-18T12:30:00+05:30",
+     "minutes": 180,
+     "consumers": 947
+    },
+    {
+     "district": "KESAHAVPURAM",
+     "zone": "425",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF A-BLK SHASTRI NAGAR",
+     "start": "2026-12-18T14:00:00+05:30",
+     "end": "2026-12-18T16:00:00+05:30",
+     "minutes": 120,
+     "consumers": 701
+    },
+    {
+     "district": "KESAHAVPURAM",
+     "zone": "501",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF A-2 MIG",
+     "start": "2026-12-18T09:00:00+05:30",
+     "end": "2026-12-18T11:30:00+05:30",
+     "minutes": 150,
+     "consumers": 998
+    },
+    {
+     "district": "KESAHAVPURAM",
+     "zone": "502",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF ASHOK VIHAR PHASE -1",
+     "start": "2026-12-18T14:00:00+05:30",
+     "end": "2026-12-18T16:00:00+05:30",
+     "minutes": 120,
+     "consumers": 420
+    },
+    {
+     "district": "PITAMPURA",
+     "zone": "504",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF PUSHPANJALI ENCLAVE",
+     "start": "2026-12-18T14:30:00+05:30",
+     "end": "2026-12-18T16:30:00+05:30",
+     "minutes": 120,
+     "consumers": 416
+    },
+    {
+     "district": "SHALIMARBAGH",
+     "zone": "506",
+     "reason": "PROJECT WORK U/G CABLE WORK",
+     "area": "PART OF AF BLOCK & PART OF AG BLOCK",
+     "start": "2026-12-18T10:00:00+05:30",
+     "end": "2026-12-18T16:00:00+05:30",
+     "minutes": 360,
+     "consumers": 830
+    },
+    {
+     "district": "BADLI",
+     "zone": "507",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF SGTN",
+     "start": "2026-12-18T10:15:00+05:30",
+     "end": "2026-12-18T12:45:00+05:30",
+     "minutes": 150,
+     "consumers": 341
+    },
+    {
+     "district": "PITAMPURA",
+     "zone": "508",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF RU BLOCK",
+     "start": "2026-12-18T10:30:00+05:30",
+     "end": "2026-12-18T12:30:00+05:30",
+     "minutes": 120,
+     "consumers": 385
+    },
+    {
+     "district": "PITAMPURA",
+     "zone": "508",
+     "reason": "FAULTY ASSET RECTIFICATION",
+     "area": "PART OF VARUN NIKETAN",
+     "start": "2026-12-18T14:00:00+05:30",
+     "end": "2026-12-18T16:00:00+05:30",
+     "minutes": 120,
+     "consumers": 160
+    },
+    {
+     "district": "PITAMPURA",
+     "zone": "510",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF RANIBAGH",
+     "start": "2026-12-18T11:00:00+05:30",
+     "end": "2026-12-18T13:00:00+05:30",
+     "minutes": 120,
+     "consumers": 285
+    },
+    {
+     "district": "KIRARI",
+     "zone": "513",
+     "reason": "METERING WORK",
+     "area": "PART OF MADANPR",
+     "start": "2026-12-18T14:00:00+05:30",
+     "end": "2026-12-18T16:00:00+05:30",
+     "minutes": 120,
+     "consumers": 1143
+    },
+    {
+     "district": "BADLI",
+     "zone": "516",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF KRISHNA COLONY",
+     "start": "2026-12-18T10:30:00+05:30",
+     "end": "2026-12-18T14:30:00+05:30",
+     "minutes": 240,
+     "consumers": 375
+    },
+    {
+     "district": "BADLI",
+     "zone": "516",
+     "reason": "PROJECT WORK",
+     "area": "PART OF DEEP VIHAR",
+     "start": "2026-12-18T09:30:00+05:30",
+     "end": "2026-12-18T13:30:00+05:30",
+     "minutes": 240,
+     "consumers": 413
+    },
+    {
+     "district": "MANGOLPURI",
+     "zone": "518",
+     "reason": "PSD FOR SAFETY PURPOSE",
+     "area": "PART OF D-7 ,6 BLK S. PURI",
+     "start": "2026-12-18T12:00:00+05:30",
+     "end": "2026-12-18T14:00:00+05:30",
+     "minutes": 120,
+     "consumers": 466
+    },
+    {
+     "district": "MANGOLPURI",
+     "zone": "519",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF SEC-20 ROHINI",
+     "start": "2026-12-18T12:00:00+05:30",
+     "end": "2026-12-18T14:00:00+05:30",
+     "minutes": 120,
+     "consumers": 1400
+    },
+    {
+     "district": "NARELA",
+     "zone": "522",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF B4 PKT 2",
+     "start": "2026-12-18T10:30:00+05:30",
+     "end": "2026-12-18T14:30:00+05:30",
+     "minutes": 240,
+     "consumers": 378
+    },
+    {
+     "district": "NARELA",
+     "zone": "522",
+     "reason": "PROJECT WORK JUMPER OPEN FOR RMU INSTALLATION",
+     "area": "PART OF B 4 PKT 13 JUGGI",
+     "start": "2026-12-18T11:00:00+05:30",
+     "end": "2026-12-18T13:00:00+05:30",
+     "minutes": 120,
+     "consumers": 800
+    },
+    {
+     "district": "SHALIMARBAGH",
+     "zone": "532",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF SANGAM VIHAR",
+     "start": "2026-12-18T09:45:00+05:30",
+     "end": "2026-12-18T13:45:00+05:30",
+     "minutes": 240,
+     "consumers": 1012
+    },
+    {
+     "district": "SHALIMARBAGH",
+     "zone": "532",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF RAMGHAT",
+     "start": "2026-12-18T09:45:00+05:30",
+     "end": "2026-12-18T11:45:00+05:30",
+     "minutes": 120,
+     "consumers": 212
+    },
+    {
+     "district": "ROHINI",
+     "zone": "551",
+     "reason": "PROJECT WORK HT ABC LAYING",
+     "area": "PART OF A-BLK VIJAY VIHAR PHASE-II",
+     "start": "2026-12-18T12:00:00+05:30",
+     "end": "2026-12-18T16:00:00+05:30",
+     "minutes": 240,
+     "consumers": 1757
+    },
+    {
+     "district": "ROHINI",
+     "zone": "561",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF F-2,F-3 G-2,G-3 SEC-11 ROHINI",
+     "start": "2026-12-18T08:30:00+05:30",
+     "end": "2026-12-18T10:30:00+05:30",
+     "minutes": 120,
+     "consumers": 442
+    },
+    {
+     "district": "BADLI",
+     "zone": "572",
+     "reason": "FAULTY ASSET RECTIFICATION ABC REPAIR",
+     "area": "PART OF HOLAMBI KALAN",
+     "start": "2026-12-18T11:00:00+05:30",
+     "end": "2026-12-18T13:00:00+05:30",
+     "minutes": 120,
+     "consumers": 766
+    },
+    {
+     "district": "BADLI",
+     "zone": "572",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF HOLAMBI KALAN",
+     "start": "2026-12-18T13:30:00+05:30",
+     "end": "2026-12-18T15:00:00+05:30",
+     "minutes": 90,
+     "consumers": 939
+    },
+    {
+     "district": "BADLI",
+     "zone": "572",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF KHERA KALAN",
+     "start": "2026-12-18T12:00:00+05:30",
+     "end": "2026-12-18T16:00:00+05:30",
+     "minutes": 240,
+     "consumers": 312
+    },
+    {
+     "district": "MOTI NAGAR",
+     "zone": "1303",
+     "reason": "PLANED MAINTENANCE",
+     "area": "PART OF RAMESH NAGAR",
+     "start": "2026-12-18T09:30:00+05:30",
+     "end": "2026-12-18T13:30:00+05:30",
+     "minutes": 240,
+     "consumers": 210
+    }
+   ]
+  }
+ }
+}

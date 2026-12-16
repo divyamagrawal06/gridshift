@@ -20,6 +20,15 @@ Parameters:
     NoEcho: true
     Default: ''
     Description: Shared secret the phone voice agent sends as a bearer token. Leave empty to keep the voice tools off.
+  EveningCallSchedule:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [DISABLED, ENABLED]
+    Description: ENABLED places the evening-before phone call at 7 PM IST whenever tomorrow has a matching announced cut.
+  CallArea:
+    Type: String
+    Default: Sector 20, Rohini
+    Description: Area to look for in the announced cuts, as a sector number and place name.
 
 Resources:
   GridShiftLogGroup:
@@ -85,6 +94,12 @@ Resources:
           DATA_BUCKET: !Ref HistoricalDataBucket
           DATA_OBJECT_KEY: datasets/trustbridge-summary.json
           ESMI_DATA_OBJECT_KEY: datasets/esmi-summary.json
+          CALL_CONFIG_PREFIX: /gridshift/calls
+          CALL_AREA: !Ref CallArea
+      # A failed run must never be repeated automatically, because it could place a second call.
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+        MaximumEventAgeInSeconds: 300
       Policies:
         - Statement:
             - Sid: ReadHistoricalSummary
@@ -99,6 +114,10 @@ Resources:
               Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ScheduleCacheTable.Arn
+            - Sid: ReadCallSettings
+              Effect: Allow
+              Action: ssm:GetParameters
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/gridshift/calls/*'
       Events:
         Health:
           Type: Api
@@ -160,6 +179,30 @@ Resources:
             RestApiId: !Ref GridShiftApi
             Path: /api/voice/job-status
             Method: POST
+        VoiceCallAhead:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/call-ahead
+            Method: POST
+        UpcomingCuts:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/upcoming-cuts
+            Method: GET
+        RefreshCutNotices:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+            Input: '{"gridshift_task": "refresh-notices"}'
+        EveningCall:
+          Type: Schedule
+          Properties:
+            # 13:30 UTC is 7 PM in India.
+            Schedule: cron(30 13 * * ? *)
+            State: !Ref EveningCallSchedule
+            Input: '{"gridshift_task": "call-ahead"}'
 
 Outputs:
   ApiBaseUrl:
