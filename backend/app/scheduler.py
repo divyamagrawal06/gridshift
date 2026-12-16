@@ -1,125 +1,296 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+import time
 
 from ortools.sat.python import cp_model
 
-from .models import Placement, ScheduleResult, Workflow
+from .models import Placement, ScheduleResult, Task, Workflow
 
 SLOT_MINUTES = 15
+SOLVED = (cp_model.OPTIMAL, cp_model.FEASIBLE)
 
 
 def _slot_at(horizon: datetime, instant: datetime) -> int:
+    # Work ends on slot boundaries, so "ends by the floored slot" is exactly "ends by the deadline".
     return int((instant - horizon).total_seconds() // (SLOT_MINUTES * 60))
 
 
-def _overlaps(start: datetime, end: datetime, outage_start: datetime, outage_end: datetime) -> bool:
-    return start < outage_end and outage_start < end
+def _slot_after(horizon: datetime, instant: datetime) -> int:
+    """First slot boundary at or after an instant; a partly cut slot counts as having no power."""
+    return -int(-(instant - horizon).total_seconds() // (SLOT_MINUTES * 60))
 
 
-def optimize_schedule(workflow: Workflow, max_seconds: float = 3.0) -> ScheduleResult:
-    """Solve a small household schedule on a 15-minute grid with CP-SAT."""
+def _remaining_slots(task: Task) -> int:
+    remaining = max(0, task.duration_minutes - task.completed_minutes)
+    return (remaining + SLOT_MINUTES - 1) // SLOT_MINUTES
+
+
+@dataclass
+class TaskVars:
+    start: cp_model.IntVar
+    end: cp_model.IntVar
+    scheduled: cp_model.IntVar
+    on_time: cp_model.IntVar
+    interval: cp_model.IntervalVar
+
+
+@dataclass
+class ScheduleModel:
+    """One CP-SAT model plus its objective tiers, most important first.
+
+    ``completion``, ``on_time`` and ``lateness`` decide which work gets done and when it is due.
+    The soft tiers only separate schedules that are equal on all of those, so they can never buy a
+    missed deadline: least ``exposure`` to advisory planned cuts, then electric work early while the
+    grid is on, then lower historical ``risk``, then everything else early. Old outage counts are not a
+    forecast, so waiting for a calmer hour must not use up time while there is power.
+    """
+    workflow: Workflow
+    slot_count: int
+    model: cp_model.CpModel
+    variables: dict[str, TaskVars] = field(default_factory=dict)
+    completion: list = field(default_factory=list)
+    on_time: list = field(default_factory=list)
+    lateness: list = field(default_factory=list)
+    exposure: list = field(default_factory=list)
+    risk: list = field(default_factory=list)
+    electric_starts: list = field(default_factory=list)
+    starts: list = field(default_factory=list)
+    on_time_max: int = 0
+    lateness_max: int = 0
+    risk_max: int = 0
+
+    def primary(self):
+        """Completion, then on-time work, then lateness. Weights come from each lower tier's upper bound."""
+        on_time_weight = self.lateness_max + 1
+        completion_weight = on_time_weight * self.on_time_max + self.lateness_max + 1
+        return (completion_weight * sum(self.completion) + on_time_weight * sum(self.on_time) - sum(self.lateness))
+
+    def soft(self):
+        starts_max = len(self.starts) * self.slot_count
+        risk_weight = starts_max + 1
+        electric_weight = risk_weight * self.risk_max + starts_max + 1
+        exposure_weight = electric_weight * (len(self.electric_starts) * self.slot_count + 1)
+        return (exposure_weight * sum(self.exposure) + electric_weight * sum(self.electric_starts)
+                + risk_weight * sum(self.risk) + sum(self.starts))
+
+
+@dataclass
+class Solution:
+    """A solver snapshot that stays readable after the model is changed and solved again."""
+    solver: cp_model.CpSolver
+    status: int
+
+    @property
+    def proven(self) -> bool:
+        return self.status == cp_model.OPTIMAL
+
+    def total(self, terms: list) -> int:
+        return int(self.solver.Value(sum(terms))) if terms else 0
+
+
+def build_schedule_model(workflow: Workflow, horizon_end: datetime | None = None) -> ScheduleModel:
     horizon = workflow.horizon_start
     slot_count = workflow.horizon_hours * 60 // SLOT_MINUTES
+    if horizon_end is not None:
+        slot_count = max(0, min(slot_count, _slot_at(horizon, horizon_end)))
     model = cp_model.CpModel()
-    tasks = workflow.tasks
-    task_by_id = {task.id: task for task in tasks}
-    variables: dict[str, tuple[cp_model.IntVar, cp_model.IntVar, cp_model.BoolVar, cp_model.IntervalVar, int]] = {}
+    built = ScheduleModel(workflow=workflow, slot_count=slot_count, model=model)
+    task_by_id = {task.id: task for task in workflow.tasks}
     intervals_by_resource: dict[str, list[cp_model.IntervalVar]] = {}
-    scheduled_terms = []
-    cost_terms = []
+    confirmed = [(_slot_at(horizon, item.start), _slot_after(horizon, item.end)) for item in workflow.outages if item.status == "confirmed"]
+    planned = [(_slot_at(horizon, item.start), _slot_after(horizon, item.end)) for item in workflow.outages if item.status == "planned"]
+    slot_risk = [int(max(0.0, workflow.historical_hourly_risk.get((horizon + timedelta(minutes=slot * SLOT_MINUTES)).hour, 0.0)) * 2) for slot in range(slot_count)]
 
-    for task in tasks:
-        remaining_minutes = max(0, task.duration_minutes - task.completed_minutes)
-        duration_slots = max(1, (remaining_minutes + SLOT_MINUTES - 1) // SLOT_MINUTES)
-        if remaining_minutes == 0:
+    for task in workflow.tasks:
+        duration = _remaining_slots(task)
+        last_start = slot_count - duration
+        if duration == 0 or last_start < 0:
             continue
-        max_start = slot_count - duration_slots
-        if max_start < 0:
-            scheduled = model.NewBoolVar(f"scheduled_{task.id}")
-            model.Add(scheduled == 0)
-            start_slot = model.NewIntVar(0, max(0, slot_count), f"start_{task.id}")
-            end_slot = model.NewIntVar(0, max(0, slot_count), f"end_{task.id}")
-            interval = model.NewOptionalIntervalVar(start_slot, duration_slots, end_slot, scheduled, f"interval_{task.id}")
-            variables[task.id] = (start_slot, end_slot, scheduled, interval, duration_slots)
-            continue
+        start = model.NewIntVar(0, last_start, f"start_{task.id}")
+        end = model.NewIntVar(duration, slot_count, f"end_{task.id}")
         scheduled = model.NewBoolVar(f"scheduled_{task.id}")
-        start_slot = model.NewIntVar(0, max_start, f"start_{task.id}")
-        end_slot = model.NewIntVar(duration_slots, slot_count, f"end_{task.id}")
-        model.Add(start_slot == 0).OnlyEnforceIf(scheduled.Not())
-        interval = model.NewOptionalIntervalVar(start_slot, duration_slots, end_slot, scheduled, f"interval_{task.id}")
-        variables[task.id] = (start_slot, end_slot, scheduled, interval, duration_slots)
-        scheduled_terms.append(scheduled * (task.priority * 10_000 + min(4000, remaining_minutes)))
-        cost_terms.append(start_slot)
+        on_time = model.NewBoolVar(f"on_time_{task.id}")
+        interval = model.NewOptionalIntervalVar(start, duration, end, scheduled, f"interval_{task.id}")
+        built.variables[task.id] = TaskVars(start, end, scheduled, on_time, interval)
+        model.Add(start == 0).OnlyEnforceIf(scheduled.Not())
         for resource in set(task.resources):
             intervals_by_resource.setdefault(resource, []).append(interval)
 
-        confirmed = [outage for outage in workflow.outages if outage.status == "confirmed"]
-        planned = [outage for outage in workflow.outages if outage.status == "planned"]
-        risk_by_start: list[tuple[int, int]] = []
-        latest_deadline = task.deadline
-        deadline_slot = max(0, min(slot_count, _slot_at(horizon, latest_deadline)))
-        for start in range(max_start + 1):
-            start_dt = horizon + timedelta(minutes=start * SLOT_MINUTES)
-            end_dt = start_dt + timedelta(minutes=duration_slots * SLOT_MINUTES)
-            if task.requires_electricity and any(_overlaps(start_dt, end_dt, item.start, item.end) for item in confirmed):
-                model.Add(start_slot != start).OnlyEnforceIf(scheduled)
-            # Planned reports are advisory: retain a feasible slot but attach a cost.
-            planned_cost = 250 if task.requires_electricity and any(_overlaps(start_dt, end_dt, item.start, item.end) for item in planned) else 0
-            late_slots = max(0, start + duration_slots - deadline_slot)
-            hour_cost = 0
-            if task.requires_electricity:
-                for offset in range(duration_slots):
-                    hour = (start_dt + timedelta(minutes=offset * SLOT_MINUTES)).hour
-                    hour_cost += int(max(0.0, workflow.historical_hourly_risk.get(hour, 0.0)) * 2)
-            risk_by_start.append((start, planned_cost + hour_cost + late_slots * task.priority * 100))
-        if risk_by_start:
-            risk_var = model.NewIntVar(0, max(cost for _, cost in risk_by_start), f"risk_{task.id}")
-            model.AddAllowedAssignments([start_slot, risk_var], risk_by_start).OnlyEnforceIf(scheduled)
-            cost_terms.append(risk_var)
+        remaining_minutes = task.duration_minutes - task.completed_minutes
+        built.completion.append(scheduled * (task.priority * 10_000 + min(4000, remaining_minutes)))
 
-    for tasks_on_resource in intervals_by_resource.values():
-        model.AddNoOverlap(tasks_on_resource)
+        deadline_slot = max(0, min(slot_count, _slot_at(horizon, task.deadline)))
+        model.AddImplication(on_time, scheduled)
+        model.Add(end <= deadline_slot).OnlyEnforceIf(on_time)
+        # Priority decides between competing deadlines; the +1 prefers more tasks when priorities tie.
+        on_time_value = task.priority * 1000 + 1
+        built.on_time.append(on_time * on_time_value)
+        built.on_time_max += on_time_value
+        late = model.NewIntVar(0, slot_count - deadline_slot, f"late_{task.id}")
+        model.Add(late >= end - deadline_slot).OnlyEnforceIf(scheduled)
+        built.lateness.append(late * task.priority)
+        built.lateness_max += (slot_count - deadline_slot) * task.priority
 
-    for task in tasks:
-        if task.id not in variables:
+        built.starts.append(start)
+        if not task.requires_electricity:
             continue
-        start_slot, end_slot, scheduled, _interval, _duration = variables[task.id]
-        for dependency_id in task.dependencies:
-            dependency = task_by_id[dependency_id]
-            if dependency.completed_minutes >= dependency.duration_minutes:
-                continue
-            dep_vars = variables.get(dependency_id)
-            if dep_vars is None:
-                model.Add(scheduled == 0)
-                continue
-            dep_start, dep_end, dep_scheduled, _dep_interval, _dep_duration = dep_vars
-            model.Add(dep_scheduled == 1).OnlyEnforceIf(scheduled)
-            model.Add(dep_end <= start_slot).OnlyEnforceIf(scheduled)
+        built.electric_starts.append(start)
+        advisory: list[int] = []
+        risk: list[tuple[int, int]] = []
+        for slot in range(last_start + 1):
+            finish = slot + duration
+            if any(slot < cut_end and cut_start < finish for cut_start, cut_end in confirmed):
+                model.Add(start != slot).OnlyEnforceIf(scheduled)
+            if any(slot < cut_end and cut_start < finish for cut_start, cut_end in planned):
+                advisory.append(slot)
+            risk.append((slot, sum(slot_risk[slot:finish])))
+        if advisory:
+            # Planned reports are advisory: the slot stays feasible but carries a cost.
+            exposed = model.NewBoolVar(f"exposed_{task.id}")
+            for slot in advisory:
+                model.Add(start != slot).OnlyEnforceIf(scheduled, exposed.Not())
+            built.exposure.append(exposed)
+        worst = max(cost for _, cost in risk)
+        if worst:
+            risk_cost = model.NewIntVar(0, worst, f"risk_{task.id}")
+            model.AddAllowedAssignments([start, risk_cost], risk).OnlyEnforceIf(scheduled)
+            built.risk.append(risk_cost)
+            built.risk_max += worst
 
-    if scheduled_terms:
-        model.Maximize(sum(scheduled_terms) - sum(cost_terms))
+    for intervals in intervals_by_resource.values():
+        model.AddNoOverlap(intervals)
+
+    for task_id, task_vars in built.variables.items():
+        for dependency_id in task_by_id[task_id].dependencies:
+            if _remaining_slots(task_by_id[dependency_id]) == 0:
+                continue
+            dependency = built.variables.get(dependency_id)
+            if dependency is None:
+                model.Add(task_vars.scheduled == 0)
+                continue
+            model.AddImplication(task_vars.scheduled, dependency.scheduled)
+            model.Add(dependency.end <= task_vars.start).OnlyEnforceIf(task_vars.scheduled)
+    return built
+
+
+def greedy_starts(workflow: Workflow, slot_count: int, rank: dict[str, int] | None = None) -> dict[str, int]:
+    """Place tasks one by one (by rank, else earliest deadline) in the first slot that works.
+
+    Used as a solver starting point, and as the replacement plan when no solver time is left.
+    """
+    horizon = workflow.horizon_start
+    blocked: set[int] = set()
+    for item in workflow.outages:
+        if item.status == "confirmed":
+            blocked.update(range(max(0, _slot_at(horizon, item.start)), min(slot_count, _slot_after(horizon, item.end))))
+    ends = {task.id: 0 for task in workflow.tasks if _remaining_slots(task) == 0}
+    pending = {task.id: task for task in workflow.tasks if task.id not in ends}
+    busy: dict[str, set[int]] = {}
+    starts: dict[str, int] = {}
+    unranked = len(workflow.tasks)
+    while True:
+        ready = [task for task in pending.values() if all(dependency in ends for dependency in task.dependencies)]
+        if not ready:
+            return starts
+        task = min(ready, key=lambda item: ((rank or {}).get(item.id, unranked), item.deadline, -item.priority))
+        del pending[task.id]
+        duration = _remaining_slots(task)
+        taken = set().union(*(busy.get(name, set()) for name in task.resources), blocked if task.requires_electricity else set())
+        earliest = max((ends[dependency] for dependency in task.dependencies), default=0)
+        slot = next((s for s in range(earliest, slot_count - duration + 1) if taken.isdisjoint(range(s, s + duration))), None)
+        if slot is None:
+            continue
+        starts[task.id] = slot
+        ends[task.id] = slot + duration
+        for name in task.resources:
+            busy.setdefault(name, set()).update(range(slot, slot + duration))
+
+
+def hint_starts(built: ScheduleModel, starts: dict[str, int]) -> None:
+    built.model.ClearHints()
+    for task_id, task_vars in built.variables.items():
+        built.model.AddHint(task_vars.scheduled, task_id in starts)
+        built.model.AddHint(task_vars.start, starts.get(task_id, 0))
+
+
+def solution_starts(built: ScheduleModel, solution: Solution) -> dict[str, int]:
+    return {task_id: solution.solver.Value(task_vars.start) for task_id, task_vars in built.variables.items() if solution.solver.Value(task_vars.scheduled)}
+
+
+def solve(built: ScheduleModel, objective, seconds: float) -> Solution:
+    built.model.Maximize(objective)
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = max_seconds
+    solver.parameters.max_time_in_seconds = max(0.05, seconds)
     solver.parameters.num_search_workers = 8
-    status_code = solver.Solve(model)
+    status = solver.Solve(built.model)
+    if status == cp_model.UNKNOWN:
+        # Out of time on a large plan: fall back to the hinted schedule instead of returning nothing.
+        solver = cp_model.CpSolver()
+        solver.parameters.fix_variables_to_their_hinted_value = True
+        solver.parameters.max_time_in_seconds = 1.0
+        status = solver.Solve(built.model)
+        status = cp_model.FEASIBLE if status in SOLVED else cp_model.UNKNOWN
+    return Solution(solver, status)
+
+
+def solve_in_tiers(built: ScheduleModel, seconds: float) -> tuple[Solution, bool]:
+    """Settle completion and deadlines first, then improve soft preferences without giving any of that back.
+
+    Returns the best solution and whether its completion/deadline tiers were proven optimal.
+    """
+    if not built.variables:
+        solution = solve(built, 0, seconds)
+        return solution, solution.proven
+    started = time.monotonic()
+    first = solve(built, built.primary(), seconds * 0.7)
+    if first.status not in SOLVED:
+        return first, False
+    model = built.model
+    model.Add(sum(built.completion) >= first.total(built.completion))
+    model.Add(sum(built.on_time) >= first.total(built.on_time))
+    model.Add(sum(built.lateness) <= first.total(built.lateness))
+    hint_starts(built, solution_starts(built, first))
+    second = solve(built, -built.soft(), seconds - (time.monotonic() - started))
+    if second.status not in SOLVED:
+        return Solution(first.solver, cp_model.FEASIBLE), first.proven
+    return (second if first.proven else Solution(second.solver, cp_model.FEASIBLE)), first.proven
+
+
+def placements_from_starts(workflow: Workflow, starts: dict[str, int]) -> list[Placement]:
+    horizon = workflow.horizon_start
+    task_by_id = {task.id: task for task in workflow.tasks}
     placements: list[Placement] = []
-    for task in tasks:
-        if task.completed_minutes >= task.duration_minutes:
+    for task in workflow.tasks:
+        duration = _remaining_slots(task)
+        if duration == 0:
             placements.append(Placement(task_id=task.id, start=horizon, end=horizon, status="scheduled", reason="Completed", checkpoint_minutes=task.checkpoint_minutes))
-            continue
-        values = variables.get(task.id)
-        if values and status_code in (cp_model.OPTIMAL, cp_model.FEASIBLE) and solver.Value(values[2]):
-            start_dt = horizon + timedelta(minutes=solver.Value(values[0]) * SLOT_MINUTES)
-            end_dt = horizon + timedelta(minutes=solver.Value(values[1]) * SLOT_MINUTES)
-            placements.append(Placement(task_id=task.id, start=start_dt, end=end_dt, status="scheduled", checkpoint_minutes=task.checkpoint_minutes))
+        elif task.id in starts:
+            start = horizon + timedelta(minutes=starts[task.id] * SLOT_MINUTES)
+            placements.append(Placement(task_id=task.id, start=start, end=start + timedelta(minutes=duration * SLOT_MINUTES), status="scheduled", checkpoint_minutes=task.checkpoint_minutes))
         else:
             reason = "No feasible slot in planning horizon"
-            if task.dependencies and any(task_by_id[d].completed_minutes < task_by_id[d].duration_minutes and (d not in variables or (status_code in (cp_model.OPTIMAL, cp_model.FEASIBLE) and not solver.Value(variables[d][2]))) for d in task.dependencies):
+            if any(_remaining_slots(task_by_id[item]) > 0 and item not in starts for item in task.dependencies):
                 reason = "Waiting for a dependency"
             elif task.requires_electricity and any(outage.status == "confirmed" for outage in workflow.outages):
-                reason = "Power window is constrained by a confirmed outage"
+                reason = "Power window is constrained by an outage"
             placements.append(Placement(task_id=task.id, start=horizon, end=horizon, status="unscheduled", reason=reason, checkpoint_minutes=task.checkpoint_minutes))
-    status = solver.StatusName(status_code)
-    score = int(solver.ObjectiveValue()) if status_code in (cp_model.OPTIMAL, cp_model.FEASIBLE) else 0
-    return ScheduleResult(solver_status=status, placements=placements, objective_score=score,
-                          explanation="CP-SAT on 15-minute slots; confirmed outages exclude electric work, planned outages are advisory, and historical hour counts add a soft exposure cost.",
-                          generated_at=datetime.now(tz=horizon.tzinfo))
+    return placements
+
+
+def schedule_result(built: ScheduleModel, solution: Solution, explanation: str) -> ScheduleResult:
+    solved = solution.status in SOLVED
+    starts = solution_starts(built, solution) if solved else {}
+    score = solution.total(built.completion) - 100 * solution.total(built.lateness) - solution.total(built.exposure + built.risk + built.starts) if solved else 0
+    return ScheduleResult(solver_status=solution.solver.StatusName(solution.status), placements=placements_from_starts(built.workflow, starts),
+                          objective_score=score, explanation=explanation, generated_at=datetime.now(tz=built.workflow.horizon_start.tzinfo))
+
+
+def optimize_schedule(workflow: Workflow, max_seconds: float = 3.0, horizon_end: datetime | None = None) -> ScheduleResult:
+    """Solve a small household schedule on a 15-minute grid with CP-SAT."""
+    built = build_schedule_model(workflow, horizon_end)
+    hint_starts(built, greedy_starts(workflow, built.slot_count))
+    solution, _ = solve_in_tiers(built, max_seconds)
+    return schedule_result(built, solution, "CP-SAT on 15-minute slots. Finishing work and meeting deadlines come first; confirmed outages exclude electric work, "
+                           "and avoiding planned outages, then using grid power early, then historical hour counts only choose between schedules with equal deadlines.")

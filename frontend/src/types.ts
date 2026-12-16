@@ -27,3 +27,21 @@ export type EsmiHistoricalSummary = {
   semantics: string;
   retrieved_at: string;
 };
+export type BackupSource = { label: string; cost_per_hour_inr: number; max_runtime_minutes: number };
+export type TasksAtRisk = { late_task_ids: string[]; unscheduled_task_ids: string[] };
+export type BackupPlan = {
+  outcome: 'backup_recommended' | 'no_outage' | 'nothing_at_risk' | 'backup_does_not_help';
+  backup: BackupSource;
+  window: { start: string; end: string } | null;
+  runtime_minutes: number;
+  cost_inr: number;
+  full_cut: { cut_start: string; cut_end: string; runtime_minutes: number; cost_inr: number; limited_by_max_runtime: boolean } | null;
+  schedule_without_backup: Schedule;
+  schedule_with_backup: Schedule;
+  at_risk_without_backup: TasksAtRisk;
+  at_risk_with_backup: TasksAtRisk;
+  saved_task_ids: string[];
+  newly_at_risk_task_ids: string[];
+  proven_optimal: boolean;
+  summary: string;
+};
