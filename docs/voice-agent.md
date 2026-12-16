@@ -2,7 +2,7 @@
 
 A caller says "bijli chali gayi" and hears what to do next. Sarvam Voice Agents handles speech and conversation. GridShift on AWS keeps the day's jobs and works out the plan, so the language model never calculates a schedule.
 
-Status: the endpoints are tested locally. They are not deployed or connected to a Sarvam agent yet.
+Status: the endpoints are deployed on AWS and tested live over HTTP. They are not connected to a Sarvam agent yet, so no voice call has been tested.
 
 ## Agent settings
 
