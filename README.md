@@ -15,6 +15,7 @@ See [deployment and local run instructions](docs/deployment.md). The frontend is
 - A verified ESMI minute-level sample for Aundh, Pune (March 2018), showing source-reported no-supply windows separately from unknown/no-data minutes; the sample is not a live signal or scheduler forecast.
 - Responsive PWA, IndexedDB persistence, service-worker app-shell caching, CSV import and local historical/confirmed/unknown evidence labels.
 - AWS SAM infrastructure and Amplify build configuration.
+- Telegram and WhatsApp Cloud API bot integration with shared scheduling commands and queued message delivery. See the [bot port plan](docs/bot-port-plan.md) and [deployment guide](docs/deployment.md) for setup and remaining staging requirements.
 
 ## Evidence limits
 

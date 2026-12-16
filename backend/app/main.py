@@ -13,12 +13,15 @@ from mangum import Mangum
 from pydantic import ValidationError
 
 from .evaluation import evaluate_scenario
+from .bots import router as bot_router
 from .models import OutageWindow, ScheduleResult
 from .reschedule import reschedule_for_outage
 from .scheduler import optimize_schedule
 from .validation import validate_workflow
+from .voice import router as voice_router
 
 app = FastAPI(title="GridShift API", version="1.0.0")
+app.include_router(bot_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("ALLOWED_ORIGINS", "*").split(","),
@@ -156,5 +159,7 @@ def reschedule(payload: dict[str, Any]) -> dict:
     revised, schedule = reschedule_for_outage(workflow, current, outage)
     return {"workflow": revised.model_dump(mode="json"), "schedule": schedule.model_dump(mode="json")}
 
+
+app.include_router(voice_router)
 
 handler = Mangum(app, lifespan="off")

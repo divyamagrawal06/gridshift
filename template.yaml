@@ -15,6 +15,37 @@ Parameters:
     Type: String
     Default: '*'
     Description: Browser origin allowed to call the API (e.g. https://main.<appid>.amplifyapp.com). Use '*' only for local testing.
+  VoiceToolToken:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Shared secret the phone voice agent sends as a bearer token. Leave empty to keep the voice tools off.
+  TelegramBotToken:
+    Type: String
+    Default: ""
+    NoEcho: true
+  TelegramWebhookSecret:
+    Type: String
+    Default: ""
+    NoEcho: true
+  WhatsAppAppSecret:
+    Type: String
+    Default: ""
+    NoEcho: true
+  WhatsAppVerifyToken:
+    Type: String
+    Default: ""
+    NoEcho: true
+  WhatsAppAccessToken:
+    Type: String
+    Default: ""
+    NoEcho: true
+  WhatsAppPhoneNumberId:
+    Type: String
+    Default: ""
+  WhatsAppGraphVersion:
+    Type: String
+    Default: v27.0
 
 Resources:
   GridShiftLogGroup:
@@ -53,6 +84,57 @@ Resources:
       SSESpecification:
         SSEEnabled: true
 
+  BotWorkspacesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: workspace_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: workspace_key
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: event_expires_at
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  BotInboxDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  BotInboxQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 180
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt BotInboxDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  BotOutboxDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      FifoQueue: true
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  BotOutboxQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      FifoQueue: true
+      ContentBasedDeduplication: false
+      VisibilityTimeout: 180
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt BotOutboxDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
   GridShiftApi:
     Type: AWS::Serverless::Api
     Properties:
@@ -75,12 +157,26 @@ Resources:
       Environment:
         Variables:
           ALLOWED_ORIGINS: !Ref AllowedOrigin
+          VOICE_TOOL_TOKEN: !Ref VoiceToolToken
           SCHEDULE_CACHE_TABLE: !Ref ScheduleCacheTable
           DATA_BUCKET: !Ref HistoricalDataBucket
           DATA_OBJECT_KEY: datasets/trustbridge-summary.json
           ESMI_DATA_OBJECT_KEY: datasets/esmi-summary.json
+          BOT_WORKSPACES_TABLE: !Ref BotWorkspacesTable
+          BOT_INBOX_QUEUE_URL: !Ref BotInboxQueue
+          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
+          TELEGRAM_WEBHOOK_SECRET: !Ref TelegramWebhookSecret
+          WHATSAPP_APP_SECRET: !Ref WhatsAppAppSecret
+          WHATSAPP_VERIFY_TOKEN: !Ref WhatsAppVerifyToken
+          WHATSAPP_ACCESS_TOKEN: !Ref WhatsAppAccessToken
+          WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsAppPhoneNumberId
+          WHATSAPP_GRAPH_VERSION: !Ref WhatsAppGraphVersion
       Policies:
         - Statement:
+            - Sid: EnqueueBotUpdates
+              Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt BotInboxQueue.Arn
             - Sid: ReadHistoricalSummary
               Effect: Allow
               Action: s3:GetObject
@@ -93,6 +189,10 @@ Resources:
               Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ScheduleCacheTable.Arn
+            - Sid: StoreBotWorkspaces
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+              Resource: !GetAtt BotWorkspacesTable.Arn
       Events:
         Health:
           Type: Api
@@ -124,6 +224,98 @@ Resources:
             RestApiId: !Ref GridShiftApi
             Path: /api/reschedule
             Method: POST
+        VoiceSaveDay:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/save-day
+            Method: POST
+        VoicePlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/plan
+            Method: POST
+        VoicePowerCut:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/power-cut
+            Method: POST
+        VoicePowerBack:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/power-back
+            Method: POST
+        VoiceJobStatus:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/job-status
+            Method: POST
+        TelegramWebhook:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /webhooks/telegram
+            Method: POST
+        WhatsAppWebhook:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /webhooks/whatsapp
+            Method: ANY
+
+  GridShiftBotWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: app.bot_worker.handler
+      Description: Process queued Telegram and WhatsApp messages.
+      Timeout: 30
+      Environment:
+        Variables:
+          BOT_WORKSPACES_TABLE: !Ref BotWorkspacesTable
+          BOT_OUTBOX_QUEUE_URL: !Ref BotOutboxQueue
+          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
+          WHATSAPP_ACCESS_TOKEN: !Ref WhatsAppAccessToken
+          WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsAppPhoneNumberId
+          WHATSAPP_GRAPH_VERSION: !Ref WhatsAppGraphVersion
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BotWorkspacesTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt BotOutboxQueue.QueueName
+      Events:
+        BotInbox:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt BotInboxQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  GridShiftBotDelivery:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: app.bot_delivery.handler
+      Description: Deliver queued bot replies to Telegram and WhatsApp.
+      Timeout: 30
+      Environment:
+        Variables:
+          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
+          WHATSAPP_ACCESS_TOKEN: !Ref WhatsAppAccessToken
+          WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsAppPhoneNumberId
+          WHATSAPP_GRAPH_VERSION: !Ref WhatsAppGraphVersion
+      Events:
+        BotOutbox:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt BotOutboxQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
 
 Outputs:
   ApiBaseUrl:
