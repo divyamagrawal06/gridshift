@@ -79,3 +79,53 @@ class ScheduleResult(BaseModel):
     objective_score: int
     explanation: str
     generated_at: datetime
+
+
+class BackupSource(BaseModel):
+    label: str = Field(min_length=1, max_length=40)
+    cost_per_hour_inr: float = Field(ge=0, le=100_000, allow_inf_nan=False)
+    max_runtime_minutes: int = Field(ge=15, le=24 * 60)
+
+    @field_validator("label")
+    @classmethod
+    def label_is_not_blank(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("label must not be blank")
+        return value
+
+
+class BackupWindow(BaseModel):
+    start: datetime
+    end: datetime
+
+
+class FullCutRun(BaseModel):
+    """Running the same source from the start of a cut until it ends or the source hits its limit."""
+    cut_start: datetime
+    cut_end: datetime
+    runtime_minutes: int
+    cost_inr: float
+    limited_by_max_runtime: bool
+
+
+class TasksAtRisk(BaseModel):
+    late_task_ids: list[str]
+    unscheduled_task_ids: list[str]
+
+
+class BackupPlan(BaseModel):
+    outcome: Literal["backup_recommended", "no_outage", "nothing_at_risk", "backup_does_not_help"]
+    backup: BackupSource
+    window: BackupWindow | None
+    runtime_minutes: int
+    cost_inr: float
+    full_cut: FullCutRun | None
+    schedule_without_backup: ScheduleResult
+    schedule_with_backup: ScheduleResult
+    at_risk_without_backup: TasksAtRisk
+    at_risk_with_backup: TasksAtRisk
+    saved_task_ids: list[str]
+    newly_at_risk_task_ids: list[str]
+    proven_optimal: bool
+    summary: str

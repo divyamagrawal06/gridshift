@@ -124,6 +124,12 @@ Resources:
             RestApiId: !Ref GridShiftApi
             Path: /api/reschedule
             Method: POST
+        BackupPlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/backup-plan
+            Method: POST
 
 Outputs:
   ApiBaseUrl:

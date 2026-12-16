@@ -12,11 +12,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from pydantic import ValidationError
 
+from .backup import plan_backup
 from .evaluation import evaluate_scenario
-from .models import OutageWindow, ScheduleResult
+from .models import BackupSource, OutageWindow, ScheduleResult
 from .reschedule import reschedule_for_outage
 from .scheduler import optimize_schedule
 from .validation import validate_workflow
+
+# Part of the cache key, so a deploy that changes scheduling does not serve plans from the old rules.
+SCHEDULER_VERSION = "2"
 
 app = FastAPI(title="GridShift API", version="1.0.0")
 app.add_middleware(
@@ -42,7 +46,7 @@ def _cache_table():
 
 def _cache_key(payload: dict[str, Any]) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{SCHEDULER_VERSION}:{canonical}".encode("utf-8")).hexdigest()
 
 
 def _cached_schedule(key: str) -> dict | None:
@@ -155,6 +159,19 @@ def reschedule(payload: dict[str, Any]) -> dict:
         raise HTTPException(status_code=422, detail=str(error)) from error
     revised, schedule = reschedule_for_outage(workflow, current, outage)
     return {"workflow": revised.model_dump(mode="json"), "schedule": schedule.model_dump(mode="json")}
+
+
+@app.post("/api/backup-plan")
+def backup_plan(payload: dict[str, Any]) -> dict:
+    """Recommend the shortest single backup run that saves deadlines during planned or confirmed cuts."""
+    try:
+        workflow = validate_workflow(payload["workflow"])
+        backup = BackupSource.model_validate(payload["backup"])
+    except KeyError as error:
+        raise HTTPException(status_code=422, detail=f"missing field {error}") from error
+    except (ValidationError, ValueError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return plan_backup(workflow, backup).model_dump(mode="json")
 
 
 handler = Mangum(app, lifespan="off")
