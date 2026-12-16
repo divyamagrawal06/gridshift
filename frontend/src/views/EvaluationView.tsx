@@ -10,21 +10,20 @@ export function EvaluationView() {
 
   return <>
     <PageHeader title="Evaluation" actions={<Button variant="primary" icon={<Activity size={16} aria-hidden />} loading={pending === 'evaluate'} onClick={runEvaluation}>{evaluation ? 'Run again' : 'Run comparison'}</Button>}>
-      How GridShift’s plan holds up against three simpler ways of ordering the same day, when the same outages happen.
+      GridShift against three simpler ways to run the same day.
     </PageHeader>
 
     {pending === 'evaluate' && !evaluation ? <Section title="Running the comparison" id="eval-loading"><div className={s.stack}>{[0, 1, 2].map(i => <Skeleton key={i} height={96} />)}</div></Section>
       : evaluation ? <div className={s.stack} aria-busy={pending === 'evaluate'}>
         <Section title="Same tasks, same outages" id="eval-heading">
           <PolicyCharts evaluation={evaluation} />
-          <p className={s.muted}>{evaluation.policies.every(p => p.completed_tasks === evaluation.policies[0].completed_tasks) ? `Every policy completed ${evaluation.policies[0].completed_tasks} of ${workflow.tasks.length} tasks.` : `Completed tasks: ${evaluation.policies.map(p => `${p.policy === 'GridShift CP-SAT' ? 'GridShift' : p.policy} ${p.completed_tasks}`).join(', ')} of ${workflow.tasks.length}.`}</p>
         </Section>
-        <Section title="The numbers" id="eval-table"><PolicyTable evaluation={evaluation} total={workflow.tasks.length} /></Section>
+        <details className={s.more}><summary>See the numbers</summary><PolicyTable evaluation={evaluation} total={workflow.tasks.length} /></details>
       </div>
       : <EmptyState icon={<Activity size={20} />} title={apiStatus === 'offline' ? 'The comparison needs the scheduler' : 'Compare four ways to run the day'}
         action={<Button variant="primary" loading={pending === 'evaluate'} onClick={runEvaluation}>Run comparison</Button>}>
-        {apiStatus === 'offline' ? 'You’re offline. Your workflow is saved on this device; run the comparison when you’re back online.'
-          : 'GridShift, first-in-first-out, earliest deadline first, and a greedy power-aware order each plan the same tasks. The simulator then plays the outages and counts lost work, waiting and missed deadlines.'}
+        {apiStatus === 'offline' ? 'You’re offline. Run it when you’re back online.'
+          : 'Same tasks, same power cuts, four plans. See which loses the least work.'}
       </EmptyState>}
   </>;
 }

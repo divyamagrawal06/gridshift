@@ -17,25 +17,24 @@ export function ScheduleView() {
 
   return <>
     <PageHeader title="Schedule" actions={<>
-      <Button icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Add outage</Button>
-      <Button icon={<Activity size={16} aria-hidden />} loading={pending === 'reschedule'} disabled={!!pending} onClick={simulateOutage}>Simulate outage</Button>
+      <Button icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Add a cut</Button>
+      <Button icon={<Activity size={16} aria-hidden />} loading={pending === 'reschedule'} disabled={!!pending} onClick={simulateOutage}>Simulate a cut</Button>
       <Button variant="primary" icon={<Sparkles size={16} aria-hidden />} loading={pending === 'optimize'} disabled={!!pending} onClick={() => runOptimize()}>{schedule ? 'Re-optimize' : 'Optimize'}</Button>
     </>}>
-      {dateLabel(workflow.horizon_start)}, {timeLabel(workflow.horizon_start)} for {workflow.horizon_hours} hours. Times are India Standard Time.
+      {dateLabel(workflow.horizon_start)} · {timeLabel(workflow.horizon_start)}, {workflow.horizon_hours} hours
     </PageHeader>
 
     <div className={s.stack}>
-      <div className="legacy-ui"><BackupCard workflow={workflow} plan={backupPlan} onPlan={setBackupPlan} onAddOutage={openOutage} /></div>
       <Section title={schedule ? (backupRun ? 'Plan with backup power' : 'Plan') : 'Preview'} id="timeline-heading">
         {pending && <div className={s.loadingBar} role="progressbar" aria-label={pending === 'reschedule' ? 'Replanning around the outage' : 'Planning'} />}
         {!restored ? <div className={s.stack}>{[0, 1, 2, 3, 4].map(i => <Skeleton key={i} height={40} />)}</div>
           : <div aria-busy={!!pending}><Timeline workflow={workflow} schedule={shown} backup={backupRun ? { start: backupRun.window!.start, end: backupRun.window!.end, label: backupRun.backup.label } : null} /></div>}
         {!schedule && restored && <EmptyState icon={<Clock3 size={20} />} title="No plan yet"
           action={<Button variant="primary" loading={pending === 'optimize'} onClick={() => runOptimize()}>Optimize now</Button>}>
-          Optimize to give each task a time, around its order, deadlines and any power cuts.
+          One tap gives every task a time.
         </EmptyState>}
       </Section>
-
+      <div className="legacy-ui"><BackupCard workflow={workflow} plan={backupPlan} onPlan={setBackupPlan} onAddOutage={openOutage} /></div>
     </div>
   </>;
 }

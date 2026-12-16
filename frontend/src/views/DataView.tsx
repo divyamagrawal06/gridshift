@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { CalendarPlus, CloudUpload, ExternalLink, Upload } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CalendarPlus, ExternalLink, FileUp } from 'lucide-react';
 import { useWorkspace } from '../app/workspace';
 import { useUi } from '../app/AppLayout';
-import { Button, buttonClass } from '../components/Button';
+import { Button } from '../components/Button';
 import { Skeleton } from '../components/Feedback';
 import { HourChart } from '../features/data/HourChart';
 import EsmiReportPanel from '../EsmiReportPanel';
@@ -11,20 +11,27 @@ import { count } from '../lib/format';
 import { PageHeader, Section, pageStyles as s } from './Page';
 import styles from './DataView.module.css';
 
-function CsvButton({ label, onFile }: { label: string; onFile: (file: File) => void }) {
-  return <label className={buttonClass('secondary')}>
-    <Upload size={16} aria-hidden />{label}
+/** A soft drop target for a CSV: click to pick a file, or drag one onto it. */
+function CsvDrop({ onFile }: { onFile: (file: File) => void }) {
+  const [over, setOver] = useState(false);
+  return <label className={styles.drop} data-over={over}
+    onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+    onDrop={e => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f); }}>
+    <span className={styles.dropIcon} aria-hidden><FileUp size={28} /></span>
+    <b>Drop your outage CSV here</b>
+    <span className={styles.cols} aria-label="Columns needed: date, start, end"><span>date</span><span>start</span><span>end</span></span>
+    <small>or click to choose a file</small>
     <input type="file" accept=".csv,text/csv" className="visually-hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
   </label>;
 }
 
 export function DataView() {
-  const { workflow, historical, historicalStatus, importCsv, importedCount, exportWorkspace } = useWorkspace();
+  const { workflow, historical, historicalStatus, importCsv, importedCount } = useWorkspace();
   const { openOutage } = useUi();
   const index = useMemo(() => Array.from({ length: 24 }, (_, h) => Number(workflow.historical_hourly_risk[h] ?? 0)), [workflow.historical_hourly_risk]);
 
   return <>
-    <PageHeader title="Data" actions={<><Button icon={<CloudUpload size={16} aria-hidden />} onClick={exportWorkspace}>Export workspace</Button><CsvButton label="Import DISCOM CSV" onFile={importCsv} /></>}>
+    <PageHeader title="Data">
       Past outage records and announced cuts.
     </PageHeader>
 
@@ -47,12 +54,9 @@ export function DataView() {
 
       <EsmiReportPanel report={historical?.esmi_sample} />
 
-      <Section title="Bring your own records" id="import-heading">
-        <p className={s.muted}>Import a CSV with date, start time and end time columns.</p>
-        <div className={styles.importActions}>
-          <CsvButton label="Choose CSV" onFile={importCsv} />
-          <Button icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Add an outage window</Button>
-        </div>
+      <Section title="Add your own records" id="import-heading">
+        <CsvDrop onFile={importCsv} />
+        <div className={styles.or}><Button variant="ghost" icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Or add one cut by hand</Button></div>
       </Section>
     </div>
   </>;

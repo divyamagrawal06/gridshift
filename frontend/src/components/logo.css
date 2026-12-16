@@ -1,0 +1,21 @@
+.gs-logo { display: inline-flex; align-items: center; gap: 10px; line-height: 1; color: #13201c; }
+.gs-logo[data-tone='light'] { color: #fff; }
+.gs-word { font-family: 'Hedvig Letters Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.03em; white-space: nowrap; }
+.gs-word em { font-style: normal; color: #e0620a; }
+.gs-logo[data-tone='light'] .gs-word em { color: #ffb01f; }
+
+.gs-mark { flex: none; overflow: visible; }
+.gs-slice { fill: #0b2e29; transition: fill .25s ease; }
+.gs-mark[data-tone='light'] .gs-slice { fill: rgb(255 255 255 / .22); }
+.gs-slice[data-lit='true'] { fill: #ffb01f; }
+.gs-shifted { fill: #ee6a0c; transition: transform .45s cubic-bezier(.2, .8, .2, 1); transform-origin: 20px 20px; }
+.gs-bolt { fill: #ee6a0c; transform-origin: 20px 20px; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+
+/* Hover or focus on any link holding the logo: light runs round the ring, the shifted block slides home, the bolt pulses. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(a, button):is(:hover, :focus-visible) .gs-slice:not(.gs-shifted) { animation: gs-run 1.1s ease-in-out calc(var(--i) * 70ms) 1 both; }
+  :is(a, button):is(:hover, :focus-visible) .gs-shifted { transform: translate(-0.83px, 3.09px); }
+  :is(a, button):is(:hover, :focus-visible) .gs-bolt { animation: gs-pulse .9s ease-in-out 1; }
+}
+@keyframes gs-run { 0% { fill: #ffb01f; } 35% { fill: #ee6a0c; } 70% { fill: #ffd27a; } 100% { fill: #ffb01f; } }
+@keyframes gs-pulse { 50% { transform: scale(1.25) rotate(-8deg); } }

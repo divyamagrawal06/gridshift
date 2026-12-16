@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useSmoothNavigate } from '../lib/viewTransition';
 import { motion, useReducedMotion } from 'motion/react';
-import { Activity, CalendarPlus, Sparkles } from 'lucide-react';
+import { Activity, CalendarPlus, ListTodo, Sparkles, Zap, ZapOff } from 'lucide-react';
 import { useWorkspace } from '../app/workspace';
 import { useUi } from '../app/AppLayout';
 import { Button } from '../components/Button';
@@ -32,9 +32,9 @@ export function OverviewView() {
     return task && upcoming ? { task, start: upcoming.start, end: upcoming.end } : null;
   }, [schedule, workflow.tasks]);
   const metrics = [
-    { label: 'Tasks today', value: workflow.tasks.length, note: schedule ? `${placed} placed in the plan` : '' },
-    { label: 'Need power', value: workflow.tasks.filter(t => t.requires_electricity).length, note: '' },
-    { label: 'Outage windows', value: workflow.outages.filter(o => o.status !== 'historical').length, note: '' },
+    { label: 'Tasks today', value: workflow.tasks.length, note: schedule ? `${placed} planned` : '', icon: ListTodo, tone: 'ink' },
+    { label: 'Need power', value: workflow.tasks.filter(t => t.requires_electricity).length, note: '', icon: Zap, tone: 'gold' },
+    { label: 'Power cuts', value: workflow.outages.filter(o => o.status !== 'historical').length, note: '', icon: ZapOff, tone: 'night' },
   ];
 
   return <>
@@ -48,12 +48,12 @@ export function OverviewView() {
         </div>
         <div className={s.heroActions}>
           <Button variant="primary" className={s.heroPrimary} icon={<Sparkles size={16} aria-hidden />} loading={pending === 'optimize'} disabled={!!pending} onClick={() => runOptimize()}>{schedule ? 'Re-optimize' : 'Optimize my day'}</Button>
-          <Button className={s.heroSecondary} icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Add outage</Button>
+          <Button className={s.heroSecondary} icon={<CalendarPlus size={16} aria-hidden />} onClick={openOutage}>Add a cut</Button>
         </div>
       </div>
       <dl className={s.heroStats}>{metrics.map((m, i) => <motion.div key={m.label}
         initial={stagger ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24, delay: stagger ? i * .05 : 0, ease: [.2, .8, .2, 1] }}>
-        <dt>{m.label}</dt><dd>{!restored ? <Skeleton height={36} width={72} /> : <CountUp id={m.label} value={m.value} />}</dd>{m.note && <dd className={s.heroStatNote}>{m.note}</dd>}
+        <span className={s.statIcon} data-tone={m.tone} aria-hidden><m.icon size={20} /></span><dt>{m.label}</dt><dd>{!restored ? <Skeleton height={36} width={72} /> : <CountUp id={m.label} value={m.value} />}</dd>{m.note && <dd className={s.heroStatNote}>{m.note}</dd>}
       </motion.div>)}</dl>
     </section>
 
@@ -68,15 +68,18 @@ export function OverviewView() {
       </Section>
 
       <div className={s.split}>
-        <Section title="When past outages started" id="hours-heading">
+        <Section title="When cuts usually start" id="hours-heading"
+          aside={<a href="/app/data" onClick={go('/app/data')} className={s.muted}>See data</a>}>
           {historicalStatus === 'loading' ? <Skeleton height={120} /> : historicalStatus === 'missing'
-            ? <p className={s.muted}>The historical summary isn’t available offline yet. Connect once to cache it.</p>
+            ? <p className={s.muted}>Connect once to load past outages.</p>
             : <HourChart index={index} />}
-          <a href="/app/data" onClick={go('/app/data')} className={s.muted}>See the data and its limits</a>
         </Section>
         <Section title="Try a power cut" id="sim-heading">
-          <p className={s.muted}>Drop a confirmed two-hour outage 75 minutes into the day. GridShift keeps checkpointed work, moves power tasks after the cut and fills the gap with work that doesn’t need power.</p>
-          <div><Button icon={<Activity size={16} aria-hidden />} loading={pending === 'reschedule'} disabled={!!pending} onClick={simulateOutage}>Simulate an outage</Button></div>
+          <div className={s.simVisual} aria-hidden>
+            <span data-k="power" /><span data-k="power" /><span data-k="cut"><ZapOff size={14} /></span><span data-k="free" /><span data-k="power" />
+          </div>
+          <p className={s.muted}>Drop a 2-hour cut into the day and watch the plan move.</p>
+          <div><Button icon={<Activity size={16} aria-hidden />} loading={pending === 'reschedule'} disabled={!!pending} onClick={simulateOutage}>Simulate a cut</Button></div>
         </Section>
       </div>
     </div>

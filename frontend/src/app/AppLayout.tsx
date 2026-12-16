@@ -1,15 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { motion } from 'motion/react';
 import { SmoothNavLink } from '../lib/viewTransition';
-import { CalendarClock, ChartColumn, CircleHelp, Database, House, LayoutDashboard, Plus, Workflow } from 'lucide-react';
+import { CalendarClock, ChartColumn, ChevronsUpDown, CircleHelp, Database, Download, House, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Plus, Workflow } from 'lucide-react';
 import { useWorkspace } from './workspace';
 import { HowWeKnow } from './HowWeKnow';
 import { OutageForm, TaskForm } from './Forms';
 import { Toasts } from '../components/Feedback';
 import { Logo } from '../components/Logo';
-import { HomeLink } from '../Home';
-import { PHONE, useMedia } from '../lib/useMedia';
 import styles from './AppLayout.module.css';
 
 const NAV = [
@@ -27,10 +25,38 @@ export const useUi = () => useContext(UiContext);
 /** Pages already opened this session: their sections rise in only on the first visit. */
 const visited = new Set<string>();
 
+/** The account corner: who this workspace belongs to, with the less-used actions in a small menu. */
+function Account({ collapsed, onHelp }: { collapsed: boolean; onHelp: () => void }) {
+  const { exportWorkspace } = useWorkspace();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  const pick = (fn: () => void) => () => { setOpen(false); fn(); };
+  return <div className={styles.account} ref={ref}>
+    {open && <motion.div className={styles.menu} role="menu" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .15 }}>
+      <button type="button" role="menuitem" onClick={pick(onHelp)}><CircleHelp size={17} aria-hidden />How GridShift works</button>
+      <button type="button" role="menuitem" onClick={pick(exportWorkspace)}><Download size={17} aria-hidden />Download my data</button>
+      <Link role="menuitem" to="/" onClick={() => setOpen(false)}><House size={17} aria-hidden />Home page</Link>
+    </motion.div>}
+    <button type="button" className={styles.accountButton} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)} title={collapsed ? 'My business' : undefined}>
+      <span className={styles.avatar} aria-hidden>MB</span>
+      {!collapsed && <><span className={styles.accountText}><b>My business</b><small>Saved on this device</small></span><ChevronsUpDown size={16} aria-hidden className={styles.accountChevron} /></>}
+      {collapsed && <span className="visually-hidden">My business, account menu</span>}
+    </button>
+  </div>;
+}
+
+const COLLAPSE_KEY = 'gridshift-sidebar-collapsed';
+
 export function AppLayout() {
   const workspace = useWorkspace();
-  // Exactly one Home link at a time: the sidebar on larger screens, the top bar on phones.
-  const phone = useMedia(PHONE);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
+  useEffect(() => { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); }, [collapsed]);
   const { pathname } = useLocation();
   const isActive = (item: typeof NAV[number]) => item.end ? pathname === item.to || pathname === `${item.to}/` : pathname.startsWith(item.to);
   // Decided once per page, so a re-render (a toast, a saved change) never cuts the entrance short.
@@ -44,26 +70,27 @@ export function AppLayout() {
 
   return <UiContext.Provider value={ui}>
     <a className="skip-link" href="#main">Skip to content</a>
-    <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <Link to="/" className={styles.brand} aria-label="GridShift"><Logo inverse /></Link>
-        <button type="button" className={styles.newTask} onClick={ui.openTask}><Plus size={18} aria-hidden />New task</button>
+    <div className={styles.shell} data-collapsed={collapsed}>
+      <aside className={styles.sidebar} data-collapsed={collapsed}>
+        <div className={styles.top}>
+          <Link to="/" className={styles.brand} aria-label="GridShift, go to the home page" title="Home page"><Logo size={32} showName={!collapsed} /></Link>
+          <button type="button" className={styles.collapse} onClick={() => setCollapsed(c => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
+          </button>
+        </div>
+        <button type="button" className={styles.newTask} onClick={ui.openTask} title={collapsed ? 'New task' : undefined}><Plus size={18} aria-hidden /><span>New task</span></button>
         <nav aria-label="App">
-          <p className={styles.navHeading}>Planner</p>
-          <ul className={styles.nav}>{NAV.map(item => <li key={item.to}><SmoothNavLink to={item.to} end={item.end} className={styles.navLink}>
-            {isActive(item) && pill('nav-pill')}<span className={styles.navIcon}><item.icon size={17} aria-hidden /></span>{item.label}
+          <ul className={styles.nav}>{NAV.map(item => <li key={item.to}><SmoothNavLink to={item.to} end={item.end} className={styles.navLink} title={collapsed ? item.label : undefined}>
+            {isActive(item) && pill('nav-pill')}<item.icon size={19} aria-hidden className={styles.navIcon} /><span className={styles.navLabel}>{item.label}</span>
             {item.label === 'Schedule' && scheduled ? <span className={styles.badge}>{scheduled}<span className="visually-hidden"> tasks placed</span></span> : null}
           </SmoothNavLink></li>)}</ul>
         </nav>
-        <div className={styles.sidebarFoot}>
-          <Link to="/" className={styles.footLink}><span className={styles.navIcon}><House size={17} aria-hidden /></span>Back to home</Link>
-          <button type="button" className={styles.footLink} onClick={ui.openHowWeKnow}><span className={styles.navIcon}><CircleHelp size={17} aria-hidden /></span>How we know</button>
-        </div>
+        <Account collapsed={collapsed} onHelp={ui.openHowWeKnow} />
       </aside>
 
       <header className={styles.phoneBar}>
-        <Link to="/" className={styles.brand} aria-label="GridShift"><Logo inverse /></Link>
-        <div className={styles.phoneBarEnd}>{phone && <HomeLink />}<button type="button" className={styles.iconButton} onClick={ui.openHowWeKnow} aria-label="How we know"><CircleHelp size={20} aria-hidden /></button></div>
+        <Link to="/" className={styles.brand} aria-label="GridShift, go to the home page"><Logo size={30} /></Link>
+        <Account collapsed onHelp={ui.openHowWeKnow} />
       </header>
 
       <main id="main" className={styles.main} tabIndex={-1}>
