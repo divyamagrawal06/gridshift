@@ -15,6 +15,11 @@ Parameters:
     Type: String
     Default: '*'
     Description: Browser origin allowed to call the API (e.g. https://main.<appid>.amplifyapp.com). Use '*' only for local testing.
+  VoiceToolToken:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Shared secret the phone voice agent sends as a bearer token. Leave empty to keep the voice tools off.
 
 Resources:
   GridShiftLogGroup:
@@ -75,6 +80,7 @@ Resources:
       Environment:
         Variables:
           ALLOWED_ORIGINS: !Ref AllowedOrigin
+          VOICE_TOOL_TOKEN: !Ref VoiceToolToken
           SCHEDULE_CACHE_TABLE: !Ref ScheduleCacheTable
           DATA_BUCKET: !Ref HistoricalDataBucket
           DATA_OBJECT_KEY: datasets/trustbridge-summary.json
@@ -129,6 +135,36 @@ Resources:
           Properties:
             RestApiId: !Ref GridShiftApi
             Path: /api/backup-plan
+            Method: POST
+        VoiceSaveDay:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/save-day
+            Method: POST
+        VoicePlan:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/plan
+            Method: POST
+        VoicePowerCut:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/power-cut
+            Method: POST
+        VoicePowerBack:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/power-back
+            Method: POST
+        VoiceJobStatus:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GridShiftApi
+            Path: /api/voice/job-status
             Method: POST
 
 Outputs:
