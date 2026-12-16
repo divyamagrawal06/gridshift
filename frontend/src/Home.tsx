@@ -7,7 +7,7 @@ const PLANNER_HASH = '#planner';
 
 /** Home is shown unless the address ends in #planner, so Back, refresh and direct links all work. */
 export function useHome(): boolean {
-  const [onHome, setOnHome] = useState(() => window.location.hash !== PLANNER_HASH);
+  const [onHome, setOnHome] = useState(() => window.location.hash !== PLANNER_HASH && !(window.location.hash === '' && new URLSearchParams(window.location.search).get('view') === 'live'));
   const shown = useRef(onHome);
   useEffect(() => {
     const sync = () => setOnHome(window.location.hash !== PLANNER_HASH);

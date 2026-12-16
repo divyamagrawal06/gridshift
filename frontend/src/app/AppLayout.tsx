@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { motion } from 'motion/react';
 import { SmoothNavLink } from '../lib/viewTransition';
-import { Activity, CircleHelp, Clock3, GitBranch, LayoutGrid, Layers3 } from 'lucide-react';
+import { Activity, CircleHelp, Clock3, GitBranch, LayoutGrid, Layers3, PhoneCall } from 'lucide-react';
 import { useWorkspace } from './workspace';
 import { HowWeKnow } from './HowWeKnow';
 import { OutageForm, TaskForm } from './Forms';
@@ -16,6 +16,7 @@ const NAV = [
   { to: '/app', label: 'Overview', icon: LayoutGrid, end: true },
   { to: '/app/workflow', label: 'Workflow', icon: GitBranch },
   { to: '/app/schedule', label: 'Schedule', icon: Clock3 },
+  { to: '/app/live', label: 'Live call', icon: PhoneCall },
   { to: '/app/evaluation', label: 'Evaluation', icon: Activity },
   { to: '/app/data', label: 'Data', icon: Layers3 },
 ];

@@ -12,8 +12,8 @@ from .scheduler import SLOT_MINUTES, SOLVED, ScheduleModel, build_schedule_model
 
 # API Gateway gives up at 29 s and a cold start takes a few seconds, so all solves share this budget.
 SOLVE_BUDGET_SECONDS = 9.0
-BASELINE_SECONDS = 3.0
-SEARCH_SECONDS = 4.0
+BASELINE_SHARE = 3 / 9
+SEARCH_SHARE = 4 / 9
 
 
 @dataclass
@@ -50,12 +50,13 @@ class RunVars:
     used: cp_model.IntVar
     minutes: cp_model.IntVar
     cut: Cut
+    slot_minutes: int
 
     def window(self, solver: cp_model.CpSolver, horizon: datetime) -> BackupWindow | None:
         if not solver.Value(self.used):
             return None
-        start = max(self.cut.start, solver.Value(self.first) * SLOT_MINUTES)
-        end = min(self.cut.end, solver.Value(self.last) * SLOT_MINUTES)
+        start = max(self.cut.start, solver.Value(self.first) * self.slot_minutes)
+        end = min(self.cut.end, solver.Value(self.last) * self.slot_minutes)
         return BackupWindow(start=horizon + timedelta(minutes=start), end=horizon + timedelta(minutes=end))
 
 
@@ -65,12 +66,13 @@ def _add_backup_run(built: ScheduleModel, cuts: list[Cut], max_minutes: int) -> 
     The run moves in whole slots and is trimmed to the cut where a cut starts or ends mid-slot.
     """
     model = built.model
+    slot_minutes = built.slot_minutes
     electric = [built.variables[task.id].interval for task in built.workflow.tasks if task.requires_electricity and task.id in built.variables]
     blocks: list[cp_model.IntervalVar] = []
     runs: list[RunVars] = []
     for index, cut in enumerate(cuts):
-        low = cut.start // SLOT_MINUTES
-        high = min(built.slot_count, -(-cut.end // SLOT_MINUTES))
+        low = cut.start // slot_minutes
+        high = min(built.slot_count, -(-cut.end // slot_minutes))
         first, last = (model.NewIntVar(low, high, f"run_{name}_{index}") for name in ("first", "last"))
         used, before, after, to_end = (model.NewBoolVar(f"run_{name}_{index}") for name in ("used", "before", "after", "to_end"))
         model.Add(last >= first + 1).OnlyEnforceIf(used)
@@ -85,12 +87,12 @@ def _add_backup_run(built: ScheduleModel, cuts: list[Cut], max_minutes: int) -> 
         blocks.append(model.NewOptionalIntervalVar(low, first - low, first, before, f"cut_before_{index}"))
         blocks.append(model.NewOptionalIntervalVar(last, high - last, high, after, f"cut_after_{index}"))
         model.Add(to_end + after == used)
-        minutes = model.NewIntVar(0, min(max_minutes, (high - low) * SLOT_MINUTES), f"run_minutes_{index}")
+        minutes = model.NewIntVar(0, min(max_minutes, (high - low) * slot_minutes), f"run_minutes_{index}")
         # before is false only when the run starts with the cut, to_end only when it lasts until the cut ends.
-        trimmed_start = cut.start - low * SLOT_MINUTES
-        trimmed_end = max(0, high * SLOT_MINUTES - cut.end)
-        model.Add(minutes == SLOT_MINUTES * (last - first) - trimmed_start * (1 - before) - trimmed_end * to_end)
-        runs.append(RunVars(first, last, used, minutes, cut))
+        trimmed_start = cut.start - low * slot_minutes
+        trimmed_end = max(0, high * slot_minutes - cut.end)
+        model.Add(minutes == slot_minutes * (last - first) - trimmed_start * (1 - before) - trimmed_end * to_end)
+        runs.append(RunVars(first, last, used, minutes, cut, slot_minutes))
     model.AddAtMostOne(run.used for run in runs)
     for interval in electric:
         model.AddNoOverlap([interval, *blocks])
@@ -126,16 +128,16 @@ def _count(number: int, noun: str) -> str:
     return f"{number} {noun}{'' if number == 1 else 's'}"
 
 
-def plan_backup(workflow: Workflow, backup: BackupSource) -> BackupPlan:
+def plan_backup(workflow: Workflow, backup: BackupSource, slot_minutes: int = SLOT_MINUTES, budget_seconds: float = SOLVE_BUDGET_SECONDS) -> BackupPlan:
     started = time.monotonic()
     horizon = workflow.horizon_start
     cuts = merged_cuts(workflow)
     # If these cuts happen, power is off: an advisory cut is as binding as a confirmed one here.
     cut_windows = [OutageWindow(id=f"cut-{index}", start=horizon + timedelta(minutes=cut.start), end=horizon + timedelta(minutes=cut.end), status="confirmed")
                    for index, cut in enumerate(cuts)]
-    without = build_schedule_model(workflow.model_copy(update={"outages": cut_windows}))
-    hint_starts(without, greedy_starts(without.workflow, without.slot_count))
-    before, before_proven = solve_in_tiers(without, BASELINE_SECONDS)
+    without = build_schedule_model(workflow.model_copy(update={"outages": cut_windows}), slot_minutes=slot_minutes)
+    hint_starts(without, greedy_starts(without.workflow, without.slot_count, slot_minutes=slot_minutes))
+    before, before_proven = solve_in_tiers(without, budget_seconds * BASELINE_SHARE)
     schedule_before = schedule_result(without, before, "Best schedule if electric work waits for the grid during every planned or confirmed cut.")
     risk_before = _at_risk(workflow, schedule_before)
     risky_before = [*risk_before.late_task_ids, *risk_before.unscheduled_task_ids]
@@ -160,7 +162,7 @@ def plan_backup(workflow: Workflow, backup: BackupSource) -> BackupPlan:
     if not risky_before:
         return finish("nothing_at_risk", True, "No backup needed. All work can still finish on time around the power cut.")
 
-    with_backup = build_schedule_model(workflow.model_copy(update={"outages": []}))
+    with_backup = build_schedule_model(workflow.model_copy(update={"outages": []}), slot_minutes=slot_minutes)
     model = with_backup.model
     runs = _add_backup_run(with_backup, cuts, backup.max_runtime_minutes)
     runtime = sum(run.minutes for run in runs)
@@ -171,7 +173,7 @@ def plan_backup(workflow: Workflow, backup: BackupSource) -> BackupPlan:
         hint_starts(with_backup, solution_starts(without, before))
         for run in runs:
             model.AddHint(run.used, False)
-    search = solve(with_backup, on_time * (backup.max_runtime_minutes + 1) - runtime, SEARCH_SECONDS)
+    search = solve(with_backup, on_time * (backup.max_runtime_minutes + 1) - runtime, budget_seconds * SEARCH_SHARE)
     proven = before_proven and search.proven
     saves_more = search.status in SOLVED and search.total(with_backup.on_time) > before.total(without.on_time)
     if not saves_more:
@@ -187,7 +189,7 @@ def plan_backup(workflow: Workflow, backup: BackupSource) -> BackupPlan:
     for run in runs:
         for variable in (run.first, run.last, run.used):
             model.AddHint(variable, search.solver.Value(variable))
-    tidy, _ = solve_in_tiers(with_backup, SOLVE_BUDGET_SECONDS - (time.monotonic() - started))
+    tidy, _ = solve_in_tiers(with_backup, budget_seconds - (time.monotonic() - started))
     final = tidy if tidy.status in SOLVED else search
     run = next((item for item in runs if final.solver.Value(item.used)), None)
     window = run.window(final.solver, horizon) if run else None
@@ -212,6 +214,6 @@ def plan_backup(workflow: Workflow, backup: BackupSource) -> BackupPlan:
         parts.append(f"This makes {_count(worse, 'other task')} late or unscheduled.")
     if risky_after:
         parts.append(f"{_count(len(risky_after), 'task')} still at risk.")
-    parts.append("This is the shortest run that saves this much work on a 15-minute grid." if proven
+    parts.append(f"This is the shortest run that saves this much work on a {slot_minutes}-minute grid." if proven
                  else "The search hit its time limit, so a shorter or better run may exist.")
     return finish("backup_recommended", proven, " ".join(parts), schedule_after, window, run.cut)

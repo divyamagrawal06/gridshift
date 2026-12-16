@@ -6,6 +6,7 @@ import { WorkflowView } from '../views/WorkflowView';
 import { ScheduleView } from '../views/ScheduleView';
 import { EvaluationView } from '../views/EvaluationView';
 import { DataView } from '../views/DataView';
+import LivePage from '../LivePage';
 
 /** Everything under /app, loaded as its own chunk so the landing page stays light. */
 export default function AppSection() {
@@ -17,6 +18,7 @@ export default function AppSection() {
         <Route index element={<OverviewView />} />
         <Route path="workflow" element={<WorkflowView />} />
         <Route path="schedule" element={<ScheduleView />} />
+        <Route path="live" element={<LivePage />} />
         <Route path="evaluation" element={<EvaluationView />} />
         <Route path="data" element={<DataView />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
