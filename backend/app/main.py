@@ -18,6 +18,7 @@ from .models import BackupSource, OutageWindow, ScheduleResult
 from .reschedule import reschedule_for_outage
 from .scheduler import optimize_schedule
 from .validation import validate_workflow
+from .voice import router as voice_router
 
 # Part of the cache key, so a deploy that changes scheduling does not serve plans from the old rules.
 SCHEDULER_VERSION = "2"
@@ -173,5 +174,7 @@ def backup_plan(payload: dict[str, Any]) -> dict:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return plan_backup(workflow, backup).model_dump(mode="json")
 
+
+app.include_router(voice_router)
 
 handler = Mangum(app, lifespan="off")
