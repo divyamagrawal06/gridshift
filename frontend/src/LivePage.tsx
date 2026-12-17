@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { BatteryCharging, Check, CircleHelp, PhoneCall, RotateCcw, TriangleAlert, WifiOff, X, Zap, ZapOff } from 'lucide-react';
+import { BatteryCharging, Check, CircleHelp, PhoneCall, RotateCcw, TriangleAlert, WifiOff, Zap, ZapOff } from 'lucide-react';
 import { LiveError, resetDemo, useLivePlan } from './live';
 import type { LiveDay, LiveJob, LivePlan, LiveRun, LiveStatus } from './live';
+import { Button } from './components/Button';
+import { Modal } from './components/Modal';
+import forms from './app/Forms.module.css';
 import './live.css';
 
 export { PhoneCall as LiveIcon };
@@ -43,9 +46,9 @@ export default function LivePage() {
       <div className="live-tools"><Connection status={status} /><ResetDemo onReset={show} /></div>
     </div>
     {status === 'lost' && <div className="live-lost" role="alert"><WifiOff aria-hidden="true" /><div><b>Not connected</b><span>{plan ? `This is the plan from ${clock(readAt)}. It may be out of date. Trying again…` : 'GridShift cannot be reached. Trying again…'}</span></div></div>}
-    {plan === null ? status !== 'lost' && <div className="panel live-empty"><h2>Connecting…</h2></div>
+    {plan === null ? status !== 'lost' && <div className="live-empty"><h2>Connecting…</h2></div>
       : plan.has_day ? <div className={`live-body ${status === 'lost' ? 'live-stale' : ''}`}><Day plan={plan} fresh={fresh} /></div>
-      : <div className={`panel live-empty ${status === 'lost' ? 'live-stale' : ''}`}><h2>No jobs saved yet</h2><p>Call GridShift and say what work there is today. It will appear here.</p></div>}
+      : <div className={`live-empty ${status === 'lost' ? 'live-stale' : ''}`}><h2>No jobs saved yet</h2><p>Call GridShift and say what work there is today. It will appear here.</p></div>}
   </div>;
 }
 
@@ -69,17 +72,17 @@ function Day({ plan, fresh }: { plan: LiveDay; fresh: boolean }) {
   const main = now[0];
   return <>
     <section className={`live-power ${plan.power}${mark}`} key={`power-${plan.power}-${cut?.end}-${run?.end}`} aria-label="Power"><Icon aria-hidden="true" /><h2>{heading}</h2><p>{detail}</p></section>
-    <section className={`panel live-now${mark}`} key={`now-${now.map(job => `${job.id}${job.end}`)}-${later[0]?.id}${later[0]?.start}`} aria-label="Do now">
+    <section className={`live-now${mark}`} key={`now-${now.map(job => `${job.id}${job.end}`)}-${later[0]?.id}${later[0]?.start}`} aria-label="Do now">
       <span className="live-label">Do now</span>
       {main ? <><h2>{main.title}</h2><p>until {clock(main.end!)}</p>{now.length > 1 && <p className="live-also">Also running: {now.slice(1).map(job => `${job.title}, until ${clock(job.end!)}`).join('; ')}</p>}</>
         : <h2>{left.length ? 'Nothing can be done right now' : 'All jobs are done'}</h2>}
       {later[0] && <div className="live-next"><span className="live-label">Next</span><b>{later[0].title}</b><span>at {clock(later[0].start!)}</span></div>}
     </section>
-    <section className={`panel live-orders ${atRisk.length ? 'risk' : 'safe'}${mark}`} key={`orders-${atRisk.map(job => job.id)}-${left.length === 0}-${run?.chosen}`} aria-label="Jobs at risk">
+    <section className={`live-orders ${atRisk.length ? 'risk' : 'safe'}${mark}`} key={`orders-${atRisk.map(job => job.id)}-${left.length === 0}-${run?.chosen}`} aria-label="Jobs at risk">
       {atRisk.length ? <><h2><TriangleAlert aria-hidden="true" />{orders(atRisk.length)} at risk</h2><ul>{atRisk.slice(0, 4).map(job => <li key={job.id}><b>{job.title}</b><span>{job.status === 'unscheduled' ? 'no time left today' : `due ${clock(job.due)}`}</span></li>)}</ul>{atRisk.length > 4 && <p>and {atRisk.length - 4} more</p>}</>
         : <><h2><Check aria-hidden="true" />{left.length ? 'Everything is on time' : 'Nothing left to do'}</h2>{run && <Saved run={run} jobs={plan.jobs} />}</>}
     </section>
-    <section className={`panel live-generator${mark}`} key={`generator-${answer?.asked_at}-${answer?.end}-${answer?.chosen}-${answer?.cost_rupees}`} aria-label="Generator">
+    <section className={`live-generator${mark}`} key={`generator-${answer?.asked_at}-${answer?.end}-${answer?.chosen}-${answer?.cost_rupees}`} aria-label="Generator">
       <span className="live-label">Generator{answer?.recommended && <em>{answer.chosen ? 'In the plan' : 'Suggested'}</em>}</span>
       {answer ? <GeneratorAnswer run={answer} jobs={plan.jobs} /> : <p className="live-hint">{plan.power === 'off' ? 'Ask: “Generator chalaun kya?”' : 'Only needed during a power cut.'}</p>}
     </section>
@@ -120,7 +123,7 @@ function Timeline({ plan }: { plan: LiveDay }) {
   const ticks: number[] = [];
   for (let tick = Math.ceil((from + IST_OFFSET) / HOUR) * HOUR - IST_OFFSET; tick <= to; tick += step) ticks.push(tick);
   const done = plan.jobs.filter(job => job.status === 'done').length;
-  return <section className="panel live-timeline" aria-label="Timeline">
+  return <section className="live-timeline" aria-label="Timeline">
     <div className="live-key"><span className="live-label">Today</span>{plan.cut && <span><i className="cut" />Power cut</span>}{run && <span><i className={run.chosen ? 'run' : 'run suggested'} />{run.chosen ? 'Generator' : 'Suggested generator run'}</span>}<span><i className="power" />Needs power</span><span><i className="flex" />Can run without power</span>{jobs.some(job => job.at_risk) && <span><i className="risk" />Late</span>}{done > 0 && <span className="live-done"><Check aria-hidden="true" />{done} done</span>}</div>
     <div className="live-chart">
       <div className="live-axis">{ticks.map(tick => <span key={tick} style={{ left: `${at(tick)}%` }}>{clock(tick).replace(':00', '')}</span>)}</div>
@@ -158,16 +161,13 @@ function ResetDemo({ onReset }: { onReset: (plan: LivePlan) => void }) {
     } finally { setBusy(false); }
   };
   return <>
-    <button type="button" className="live-reset" disabled={busy} onClick={() => savedPin() ? void reset(savedPin()) : setAsking(true)}><RotateCcw size={16} aria-hidden="true" />{busy ? 'Resetting…' : 'Reset demo'}</button>
-    {asking && <div className="modal-backdrop" role="presentation" onKeyDown={event => event.key === 'Escape' && close()} onMouseDown={event => event.target === event.currentTarget && close()}>
-      <section className="modal live-modal" role="dialog" aria-modal="true" aria-label="Reset demo">
-        <div className="modal-top"><div><h2>Reset demo</h2><span>Puts Asha’s bakery day back to the start and clears the power cut.</span></div><button type="button" className="icon-button soft" onClick={close} aria-label="Close dialog"><X size={18} /></button></div>
-        <form onSubmit={event => { event.preventDefault(); if (pin) void reset(pin); else if (savedPin()) void reset(savedPin()); }}>
-          {!savedPin() && <label className="form-field">Demo PIN<input type="password" autoComplete="off" autoFocus value={pin} onChange={event => setPin(event.target.value)} /></label>}
-          {error && <p className="live-error" role="alert">{error}</p>}
-          <div className="modal-actions"><button type="button" className="button secondary" onClick={close}>Cancel</button><button type="submit" className="button primary" disabled={busy || (!pin && !savedPin())}>{busy ? 'Resetting…' : 'Reset demo'}</button></div>
-        </form>
-      </section>
-    </div>}
+    <Button variant="ghost" icon={<RotateCcw size={16} aria-hidden="true" />} loading={busy && !asking} onClick={() => savedPin() ? void reset(savedPin()) : setAsking(true)}>{busy ? 'Resetting…' : 'Reset demo'}</Button>
+    {asking && <Modal open title="Reset demo" description="Puts Asha’s bakery day back to the start and clears the power cut." onClose={close}>
+      <form className={forms.form} onSubmit={event => { event.preventDefault(); if (pin) void reset(pin); else if (savedPin()) void reset(savedPin()); }}>
+        {!savedPin() && <label className={forms.field}>Demo PIN<input type="password" autoComplete="off" value={pin} onChange={event => setPin(event.target.value)} /></label>}
+        {error && <p className="live-error" role="alert">{error}</p>}
+        <div className={forms.actions}><Button type="button" variant="ghost" onClick={close}>Cancel</Button><Button type="submit" variant="primary" loading={busy} disabled={!pin && !savedPin()}>{busy ? 'Resetting…' : 'Reset demo'}</Button></div>
+      </form>
+    </Modal>}
   </>;
 }

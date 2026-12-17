@@ -75,6 +75,9 @@
 
 .main { min-width: 0; padding: var(--s-9) var(--s-9) var(--s-10); outline: none; }
 .page { max-width: var(--content-max); margin: 0 auto; view-transition-name: page; }
+/* Live call is shown on a projector: use the width, and keep the whole plan on one screen. */
+.page:has(:global(.live-page)) { max-width: 1560px; }
+.main:has(:global(.live-page)) { padding-block: var(--s-6); }
 /* First visit to a page this session: its header and sections rise in, one after another. */
 @media (prefers-reduced-motion: no-preference) {
   .page[data-first='true'] > *,

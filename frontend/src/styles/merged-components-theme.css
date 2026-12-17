@@ -48,3 +48,11 @@
 /* No cards: the cuts block sits open on the page like every other section. */
 .legacy-ui .cuts-card { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .legacy-ui .cuts-readout { border: 0; background: transparent; padding-left: 0; }
+.legacy-ui .cuts-card .panel-header { margin-bottom: var(--s-5); }
+.legacy-ui .cuts-card, .legacy-ui .cuts-readout li { color: var(--ink); }
+.legacy-ui .cuts-card h3 { margin-bottom: var(--s-3); font-family: var(--font); font-size: var(--fs-small); color: var(--ink); }
+.legacy-ui .cuts-empty, .legacy-ui .cuts-scroll th, .legacy-ui .cuts-legend, .legacy-ui .cuts-readout > span, .legacy-ui .cuts-list li span, .legacy-ui .cuts-footer { color: var(--ink-2); }
+.legacy-ui .cuts-readout b { color: var(--ink); }
+.legacy-ui .cuts-scroll thead th:first-child, .legacy-ui .cuts-scroll tbody th { background: var(--paper); }
+.legacy-ui .cuts-list li, .legacy-ui .cuts-footer { border-color: var(--line); }
+.legacy-ui .cuts-footer a { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }

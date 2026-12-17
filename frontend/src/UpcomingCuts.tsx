@@ -41,7 +41,7 @@ export default function UpcomingCuts() {
 
 function Frame({ title, footer, children }: { title: string; chip?: string; current?: boolean; footer?: ReactNode; children: ReactNode }) {
   return <section className="panel source-panel cuts-card" aria-labelledby="cuts-heading">
-    <div className="panel-header"><div><span className="section-kicker">PLANNED MAINTENANCE</span><h2 id="cuts-heading">{title}</h2></div></div>
+    <div className="panel-header"><h2 id="cuts-heading">{title}</h2></div>
     {children}
     {footer && <div className="cuts-footer">{footer}</div>}
   </section>;

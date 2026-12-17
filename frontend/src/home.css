@@ -184,12 +184,12 @@
 .gh-signin main { padding-block: clamp(28px, 6vh, 80px); }
 .gh-signin h1 { font-size: clamp(2.5rem, 4vw, 4.5rem); }
 .gh-accounts { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; margin-top: 36px; }
-.gh-account { display: grid; align-content: start; justify-items: start; gap: 18px; padding: clamp(24px, 3vw, 48px); border: 1px solid var(--gh-line); border-radius: 32px; background: #fff; }
+.gh-account { display: grid; align-content: start; justify-items: start; gap: 18px; padding: clamp(24px, 3vw, 48px); border-radius: 32px; background: #f4f5f1; }
 .gh-account .gh-button { margin-top: 10px; cursor: pointer; font-family: inherit; }
-.gh-account .gh-button-light { font-size: 1em; }
+.gh .gh-account .gh-button-light { font-size: 1em; background: #fff; }
 .gh-account .gh-button:disabled { opacity: 0.7; cursor: wait; }
 .gh-account .gh-button:focus-visible { outline: 3px solid #b84300; outline-offset: 4px; }
-.gh-account-demo { border-color: var(--gh-night); background: var(--gh-night); color: #fff; }
+.gh-account-demo { background: var(--gh-night); color: #fff; }
 .gh-account-demo .gh-note { color: #b9cbc5; }
 .gh-account-demo .gh-button:focus-visible { outline-color: #fff; }
 @media (max-width: 900px) { .gh-accounts { grid-template-columns: minmax(0, 1fr); } }
