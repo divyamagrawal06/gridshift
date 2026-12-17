@@ -12,8 +12,8 @@
 # Update to the latest code later by running this script again.
 set -euo pipefail
 
-REPO="${GRIDSHIFT_REPO:-https://github.com/riyajenson/gridshift.git}"
-BRANCH="${GRIDSHIFT_BRANCH:-bots/local-whatsapp}"
+REPO="${GRIDSHIFT_REPO:-https://github.com/dumbly-smart/gridshift.git}"
+BRANCH="${GRIDSHIFT_BRANCH:-main}"
 DIR=/opt/gridshift
 
 dnf install -y docker git
