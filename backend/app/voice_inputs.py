@@ -6,20 +6,26 @@ import re
 from typing import Any
 
 UNKNOWN = {"", "-", "?", "unknown", "not known", "not sure", "unsure", "no idea", "don't know", "dont know", "do not know", "not given",
-           "not specified", "unspecified", "pata nahi", "pata nahin", "nahi pata", "पता नहीं", "नहीं पता", "null", "none", "nil", "undefined", "n/a", "na"}
-YES = {"true", "yes", "y", "1", "on", "haan", "han", "हाँ", "हां"}
-NO = {"false", "no", "n", "0", "off", "nahi", "nahin", "नहीं"}
+           "not specified", "unspecified", "pata nahi", "pata nahin", "nahi pata", "पता नहीं", "नहीं पता",
+           "माहित नाही", "माहीत नाही", "मला माहित नाही", "मला माहीत नाही", "mahit nahi", "null", "none", "nil", "undefined", "n/a", "na"}
+YES = {"true", "yes", "y", "1", "on", "haan", "han", "हाँ", "हां", "हो", "होय", "hoy"}
+NO = {"false", "no", "n", "0", "off", "nahi", "nahin", "नहीं", "नाही", "नको", "nako"}
 
+# Devanagari numerals read as ordinary digits, and its full stop as a space.
+DEVANAGARI = str.maketrans("०१२३४५६७८९।॥", "0123456789  ")
 NUMBER = r"\d+(?:\.\d+)?"
-DURATION = re.compile(rf"(?:({NUMBER})\s*(?:h|hr|hrs|hour|hours|ghanta|ghante))?\s*(?:and\s+)?(?:({NUMBER})\s*(?:m|min|mins|minute|minutes)?)?")
-RATE = re.compile(rf"(?:₹|rs\.?|inr)?\s*({NUMBER})\s*(?:₹|rs\.?|inr|rupees?)?\s*(?:/|per|an)?\s*(?:h|hr|hour|ghanta)?")
+HOUR = "h|hr|hrs|hour|hours|ghanta|ghante|घंटा|घंटे|taas|tas|तास"
+MINUTE = "m|min|mins|minute|minutes|मिनट|मिनिट|मिनिटे|मिनिटं"
+RUPEE = r"₹|rs\.?|inr|rupees?|रुपये|रुपए"
+DURATION = re.compile(rf"(?:({NUMBER})\s*(?:{HOUR}))?\s*(?:(?:and|और|आणि)\s+)?(?:({NUMBER})\s*(?:{MINUTE})?)?")
+RATE = re.compile(rf"(?:तासाला\s+)?(?:{RUPEE})?\s*({NUMBER})\s*(?:{RUPEE})?\s*(?:/|per|an|प्रति)?\s*(?:{HOUR}|तासाला)?")
 
 
 def _text(value: Any) -> str | None:
     """Tidy lower-case text, or None when the caller did not give a value. Agents also send 0 for "not given"."""
     if value is None or value is False:
         return None
-    text = " ".join(str(value).casefold().replace("’", "'").split()).strip(" .\"'")
+    text = " ".join(str(value).casefold().translate(DEVANAGARI).replace("’", "'").split()).strip(" .\"'")
     text = re.sub(r"^(?:about|around|approximately|approx|roughly|~)\s*", "", text)
     if text in UNKNOWN or re.fullmatch(r"0+(?:\.0+)?", text):
         return None

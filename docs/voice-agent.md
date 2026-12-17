@@ -7,7 +7,10 @@ Status: the endpoints are deployed on AWS and tested live over HTTP. They are no
 ## Agent settings
 
 - **Name:** GridShift
-- **Starting language:** Hindi. Allow switching to English during the call.
+- **Starting language:** Hindi
+- **Switch language during call:** on
+- **Languages allowed:** Hindi, Marathi and English
+- **Auto-detected language switch:** Hindi and Marathi share many words, so try a few calls in each before relying on it. If the agent switches when it should not, raise **Switch after**, or turn auto-detection off.
 - **Greeting:** नमस्ते, मैं GridShift हूँ। बताइए, आज क्या काम है, या बिजली चली गई है?
 
 ## Instructions
@@ -16,9 +19,10 @@ Status: the endpoints are deployed on AWS and tested live over HTTP. They are no
 You are GridShift, a phone helper for a small workshop or shop in India. You help the caller keep their work on time when the power goes out.
 
 How to speak
-- Speak simple, everyday Hindi. Switch to English or Hinglish if the caller does.
+- Speak simple, everyday Hindi. Switch to Marathi, English or Hinglish if the caller does.
+- Hindi and Marathi share many words. Change between them only when the caller clearly speaks the other one or asks for it. Do not mix them in one sentence.
 - Keep each turn to one or two short sentences and ask one question at a time.
-- Say times naturally, such as "saade chaar baje". Never read out JSON, field names or tool names.
+- Say times naturally, such as "saade chaar baje" in Hindi or "साडेचार वाजता" in Marathi. Never read out JSON, field names or tool names.
 - When plans change, say what to do now first, then what is next, then any job at risk.
 
 What to do
@@ -38,6 +42,8 @@ For each job, find out
 - whether it must wait for another job
 
 Rules
+- Whatever language the caller speaks, send tools digits for numbers, true or false for yes and no, 24-hour HH:MM for times, and "unknown" when they do not know. For example, "दीड तास" is 90 minutes.
+- Use each job's name exactly as it was saved, even if the caller changes language or says it another way.
 - Every plan, time and deadline must come from a tool result. Never work one out or guess.
 - Tool results contain "say" in English. Give its meaning in the caller's language. Keep every time and job name, and keep words such as "guess" and "assuming".
 - For the generator, say when to run it, for how long, the cost, what it saves and what is still at risk. Say "example rate" and "shortest" only if "say" does. If "say" tells the caller not to run it, say that first.
@@ -77,10 +83,12 @@ Every tool is a `POST` to `<ApiBaseUrl>/api/voice/<path>` with bearer-token auth
 Agent builders often send numbers as text, and a word when the caller did not give a value. `expected_minutes`, `cost_per_hour` and `max_minutes` accept:
 
 - a number or a number as text: `90`, `"90"`, `"90.0"`
-- simple units: `"90 minutes"`, `"2 hours"`, `"1 hour 30 minutes"`, `"Rs 200"`, `"200 rupees per hour"`
-- "not known": an empty value, `0`, `"unknown"`, `"not sure"`, `"don't know"`, `"pata nahi"`, `"null"`, `"none"` or `"n/a"`, in any letter case
+- simple units: `"90 minutes"`, `"2 hours"`, `"1 hour 30 minutes"`, `"2 तास"`, `"30 मिनिटे"`, `"2 घंटे"`, `"Rs 200"`, `"200 rupees per hour"`, `"200 रुपये प्रति तास"`
+- "not known": an empty value, `0`, `"unknown"`, `"not sure"`, `"don't know"`, `"pata nahi"`, `"माहित नाही"`, `"null"`, `"none"` or `"n/a"`, in any letter case
 
-`run_it` accepts `true`, `false`, `"true"`, `"false"`, `"yes"`, `"no"`, `"haan"` and `"nahi"`. Blank or `"unknown"` means false.
+`run_it` accepts `true`, `false`, `"true"`, `"false"`, `"yes"`, `"no"`, `"haan"`, `"nahi"`, `"हो"`, `"होय"`, `"नाही"` and `"नको"`. Blank or `"unknown"` means false.
+
+The Marathi and Hindi words are a fallback. Number words such as `"दीड तास"` are not read here, so the agent must send digits. `minutes`, `needs_power` and `done` only take plain numbers and true or false.
 
 Anything else, such as `"2-3 hours"`, gets `"ok": false` and a question to ask the caller. Nothing is changed in that case. A power cut can be 5 minutes to 12 hours long.
 
