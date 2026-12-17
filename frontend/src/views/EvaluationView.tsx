@@ -1,4 +1,4 @@
-import { Activity } from 'lucide-react';
+import { Activity, Equal } from 'lucide-react';
 import { useWorkspace } from '../app/workspace';
 import { Button } from '../components/Button';
 import { EmptyState, Skeleton } from '../components/Feedback';
@@ -16,6 +16,8 @@ export function EvaluationView() {
     {pending === 'evaluate' && !evaluation ? <Section title="Running the comparison" id="eval-loading"><div className={s.stack}>{[0, 1, 2].map(i => <Skeleton key={i} height={96} />)}</div></Section>
       : evaluation ? <div className={s.stack} aria-busy={pending === 'evaluate'}>
         <Section title="Same tasks, same outages" id="eval-heading">
+          {(['lost_work_minutes', 'idle_minutes', 'deadline_violations', 'completed_tasks'] as const).every(k => evaluation.policies.every(p => p[k] === evaluation.policies[0][k]))
+            && <div className={s.tie}><span aria-hidden><Equal size={22} /></span><div><b>All four plans come out the same today.</b><p>The power cuts leave no room for a better order. GridShift pulls ahead on days with shorter or scattered cuts.</p></div></div>}
           <PolicyCharts evaluation={evaluation} />
         </Section>
         <details className={s.more}><summary>See the numbers</summary><PolicyTable evaluation={evaluation} total={workflow.tasks.length} /></details>

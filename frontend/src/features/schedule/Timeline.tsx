@@ -3,7 +3,7 @@ import { LayoutGroup, motion } from 'motion/react';
 import { Zap, Check, TriangleAlert } from 'lucide-react';
 import type { Schedule, Workflow } from '../../types';
 import { durationLabel, hourLabel, timeLabel } from '../../lib/format';
-import { hourTicks, nowPosition, outageBands, pct, timelineRows, type TimelineRow } from './timelineModel';
+import { hourTicks, nowPosition, outageBands, pct, timelineRows, wholeDay, type TimelineRow } from './timelineModel';
 import styles from './Timeline.module.css';
 
 const reflow = { layout: { duration: .4, ease: [.65, 0, .35, 1] as const } };
@@ -40,15 +40,26 @@ function rangeLabel(start: number, end: number) {
 
 /** The day as a time grid: hours across, one row per task, power cuts as shaded columns. */
 export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { workflow: Workflow; schedule: Schedule | null; backup?: BackupRun | null; onConfirmCut?: (id: string) => void }) {
-  const rows = timelineRows(workflow, schedule);
-  const bands = outageBands(workflow);
-  const ticks = hourTicks(workflow, 24);
-  const now = nowPosition(workflow, useNow());
-  const backupBand = backup ? { left: pct(workflow, new Date(backup.start).getTime()), right: pct(workflow, new Date(backup.end).getTime()) } : null;
+  // The grid always shows the whole day; the working hours are the lit part of it.
+  const view = wholeDay(workflow);
+  const rows = timelineRows(workflow, schedule, view);
+  const bands = outageBands(view);
+  const ticks = hourTicks(view, 30);
+  const now = nowPosition(view, useNow());
+  const backupBand = backup ? { left: pct(view, new Date(backup.start).getTime()), right: pct(view, new Date(backup.end).getTime()) } : null;
+  const workStart = new Date(workflow.horizon_start).getTime();
+  const work = { left: pct(view, workStart), right: pct(view, workStart + workflow.horizon_hours * 3_600_000) };
 
   const headRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const trackPx = workflow.horizon_hours * HOUR_PX;
+  // Open on the working day: scroll so the hour before work starts is at the left edge.
+  useEffect(() => {
+    const body = bodyRef.current; if (!body) return;
+    const startOfDay = new Date(wholeDay(workflow).horizon_start).getTime();
+    const x = Math.max(0, (new Date(workflow.horizon_start).getTime() - startOfDay) / 3_600_000 - 1) * HOUR_PX;
+    body.scrollLeft = x; if (headRef.current) headRef.current.scrollLeft = x;
+  }, [workflow.horizon_start]);
+  const trackPx = view.horizon_hours * HOUR_PX;
   /** A power task the solver left inside a possible (planned) cut, because its deadline left no other room. */
   const risky = (row: TimelineRow) => row.state === 'scheduled' && row.task.requires_electricity
     && bands.some(b => b.outage.status === 'planned' && new Date(b.outage.start).getTime() < row.end && row.start < new Date(b.outage.end).getTime());
@@ -65,7 +76,7 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
 
       <div className={styles.head}>
       <div className={styles.axisRow} aria-hidden>
-        <span className={styles.dayStart}>Day starts {timeLabel(workflow.horizon_start)}</span>
+        <span className={styles.dayStart}>Work {timeLabel(workStart)} – {timeLabel(workStart + workflow.horizon_hours * 3_600_000)}</span>
         <div className={styles.axis}>{ticks.map(t => <span key={t.at} data-edge={t.left < 2 ? 'start' : t.left > 98 ? 'end' : undefined} style={{ left: `${t.left}%` }}>{hourLabel(t.at)}</span>)}</div>
       </div>
 
@@ -96,6 +107,8 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
         <div className={styles.grid} aria-hidden>
           <span />
           <div className={styles.gridTrack}>
+            <span className={styles.offHours} style={{ left: 0, width: `${work.left}%` }} />
+            <span className={styles.offHours} style={{ left: `${work.right}%`, right: 0 }} />
             {ticks.map(t => <i key={t.at} className={styles.gridLine} style={{ left: `${t.left}%` }} />)}
             {bands.map(b => <span key={b.outage.id} className={styles.cutColumn} data-status={b.outage.status} style={{ left: `${b.left}%`, width: `${b.width}%` }} />)}
             {now !== null && <span className={styles.now} style={{ left: `${now}%` }}><b>Now</b></span>}
@@ -111,6 +124,7 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
                 <span className={styles.labelText} data-risky={risky(row)}><b>{row.task.title}</b><small>{detail(row, risky(row))}</small></span>
               </div>
               <div className={styles.track}>
+                {row.state === 'done' && <span className={styles.chip}><Check size={14} aria-hidden />Done before the cut</span>}
                 {(row.state === 'scheduled' || row.state === 'preview') && <motion.span layout transition={reflow} aria-hidden
                   className={styles.bar} data-power={row.task.requires_electricity} data-preview={row.state === 'preview'} data-risky={risky(row)}
                   style={{ left: `${row.left}%`, width: `${row.width}%` }}>
@@ -123,6 +137,10 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
             </motion.li>)}
           </ol>
         </LayoutGroup>
+      </div>
+      <div className={`${styles.axisRow} ${styles.axisBottom}`} aria-hidden>
+        <span />
+        <div className={styles.axis}>{ticks.map(t => <span key={t.at} data-edge={t.left < 2 ? 'start' : t.left > 98 ? 'end' : undefined} style={{ left: `${t.left}%` }}>{hourLabel(t.at)}</span>)}</div>
       </div>
     </div>
     </div>

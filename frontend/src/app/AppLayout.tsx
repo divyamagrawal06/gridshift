@@ -5,7 +5,7 @@ import { SmoothNavLink } from '../lib/viewTransition';
 import { CalendarClock, ChartColumn, ChevronsUpDown, CircleHelp, Database, Download, House, LayoutDashboard, PanelLeftClose, PanelLeftOpen, PhoneCall, Plus, Workflow } from 'lucide-react';
 import { useWorkspace } from './workspace';
 import { HowWeKnow } from './HowWeKnow';
-import { OutageForm, TaskForm } from './Forms';
+import { DayForm, OutageForm, TaskForm } from './Forms';
 import { Toasts } from '../components/Feedback';
 import { Logo } from '../components/Logo';
 import styles from './AppLayout.module.css';
@@ -19,8 +19,8 @@ const NAV = [
   { to: '/app/data', label: 'Data', icon: Database },
 ];
 
-type Ui = { openTask: () => void; openOutage: () => void; openHowWeKnow: () => void };
-const UiContext = createContext<Ui>({ openTask: () => {}, openOutage: () => {}, openHowWeKnow: () => {} });
+type Ui = { openTask: () => void; openOutage: () => void; openHowWeKnow: () => void; openDay: () => void };
+const UiContext = createContext<Ui>({ openTask: () => {}, openOutage: () => {}, openHowWeKnow: () => {}, openDay: () => {} });
 export const useUi = () => useContext(UiContext);
 
 /** Pages already opened this session: their sections rise in only on the first visit. */
@@ -64,10 +64,10 @@ export function AppLayout() {
   const firstVisit = useMemo(() => !visited.has(pathname), [pathname]);
   useEffect(() => { visited.add(pathname); }, [pathname]);
   const pill = (id: string) => <motion.span layoutId={id} className={styles.navPill} transition={{ type: 'spring', stiffness: 520, damping: 42, mass: .8 }} aria-hidden />;
-  const [modal, setModal] = useState<'task' | 'outage' | 'how' | null>(null);
+  const [modal, setModal] = useState<'task' | 'outage' | 'how' | 'day' | null>(null);
   const close = () => setModal(null);
   const scheduled = workspace.schedule?.placements.filter(p => p.status === 'scheduled' && p.reason !== 'Completed').length;
-  const ui: Ui = { openTask: () => setModal('task'), openOutage: () => setModal('outage'), openHowWeKnow: () => setModal('how') };
+  const ui: Ui = { openTask: () => setModal('task'), openOutage: () => setModal('outage'), openHowWeKnow: () => setModal('how'), openDay: () => setModal('day') };
 
   return <UiContext.Provider value={ui}>
     <a className="skip-link" href="#main">Skip to content</a>
@@ -108,5 +108,6 @@ export function AppLayout() {
     <TaskForm open={modal === 'task'} tasks={workspace.workflow.tasks} horizonStart={workspace.workflow.horizon_start} onClose={close} onSave={task => { workspace.addTask(task); close(); }} />
     <OutageForm open={modal === 'outage'} horizonStart={workspace.workflow.horizon_start} onClose={close} onSave={outage => { close(); workspace.addOutage(outage); }} />
     <HowWeKnow open={modal === 'how'} onClose={close} />
+    {modal === 'day' && <DayForm open horizonStart={workspace.workflow.horizon_start} hours={workspace.workflow.horizon_hours} onClose={close} onSave={(start, hours) => { close(); workspace.setWorkingDay(start, hours); }} />}
   </UiContext.Provider>;
 }

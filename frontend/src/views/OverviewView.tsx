@@ -15,8 +15,8 @@ import { Section, pageStyles as s } from './Page';
 let staggerPlayed = false;
 
 export function OverviewView() {
-  const { workflow, schedule, historicalStatus, pending, runOptimize, simulateOutage, confirmOutage, restored } = useWorkspace();
-  const { openOutage } = useUi();
+  const { workflow, schedule, historicalStatus, pending, runOptimize, simulateOutage, confirmOutage, startOver, restored } = useWorkspace();
+  const { openOutage, openDay } = useUi();
   const reduced = useReducedMotion();
   const go = useSmoothNavigate();
   const stagger = !staggerPlayed && !reduced;
@@ -41,7 +41,7 @@ export function OverviewView() {
     <section className={s.hero} aria-labelledby="today-heading">
       <div className={s.heroTop}>
         <div className={s.heroText}>
-          <p className={s.eyebrow}>{dateLabel(workflow.horizon_start)} · {timeLabel(workflow.horizon_start)} for {workflow.horizon_hours} hours</p>
+          <button type="button" className={s.eyebrow} onClick={openDay} title="Change when your day starts and ends">{dateLabel(workflow.horizon_start)} · from {timeLabel(workflow.horizon_start)} for {workflow.horizon_hours} hours ✎</button>
           <h1 id="today-heading">Plan around the power you have.</h1>
           {nextUp ? <p className={s.nextUp}><span>Next up</span><b>{nextUp.task.title}</b>{timeLabel(nextUp.start)} – {timeLabel(nextUp.end)}</p>
             : <p className={s.heroNote}>{schedule ? 'Everything in today’s plan is done.' : 'Optimize to give every task a time that works around power cuts.'}</p>}
@@ -61,7 +61,7 @@ export function OverviewView() {
 
     <div className={s.stack}>
       <Section title={schedule ? 'The plan' : 'Your day, before planning'} id="plan-heading"
-        aside={<a href="/app/schedule" onClick={go('/app/schedule')} className={s.muted}>Open schedule</a>}>
+        aside={<span className={s.heroActions}>{workflow.tasks.some(t => t.completed_minutes > 0) && <Button variant="ghost" size="sm" disabled={!!pending} onClick={startOver}>Start over</Button>}<a href="/app/schedule" onClick={go('/app/schedule')} className={s.muted}>Open schedule</a></span>}>
         {pending && <div className={s.loadingBar} role="progressbar" aria-label={pending === 'reschedule' ? 'Replanning' : 'Planning'} />}
         {restored ? <Timeline workflow={workflow} schedule={schedule} onConfirmCut={pending ? undefined : confirmOutage} /> : <div className={s.stack}>{[0, 1, 2, 3].map(i => <Skeleton key={i} height={40} />)}</div>}
         {!schedule && <p className={s.muted}>Optimize to give each task a time, around its order, deadlines and any power cuts.</p>}

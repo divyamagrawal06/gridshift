@@ -49,7 +49,8 @@ a.muted { color: var(--link); font-weight: 600; }
 .hero { display: grid; gap: var(--s-8); margin-bottom: var(--s-8); }
 .heroTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-6); }
 .heroText { display: grid; gap: var(--s-3); max-width: 40rem; }
-.eyebrow { font-size: var(--fs-small); font-weight: 600; color: var(--ember); }
+.eyebrow { justify-self: start; padding: 0; border: 0; background: none; font-size: var(--fs-small); font-weight: 600; color: var(--ember); cursor: pointer; }
+.eyebrow:hover { text-decoration: underline; text-underline-offset: 4px; }
 .heroNote { color: var(--ink-2); }
 .nextUp { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .nextUp span { padding: 3px 10px; border-radius: var(--r-pill); background: var(--marigold); color: var(--on-marigold); font-size: var(--fs-micro); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
@@ -90,3 +91,15 @@ a.muted { color: var(--link); font-weight: 600; }
 .more summary::after { content: '▾'; color: var(--ink-3); }
 .more[open] summary { margin-bottom: var(--s-4); }
 .more[open] summary::after { content: '▴'; }
+
+/* The working day, as a tappable chip under the page title. */
+.dayChip { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--s-2); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.dayChip:hover { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.dayChip svg:first-child { color: var(--ember); }
+.dayChip svg:last-child { color: var(--ink-3); }
+
+/* Evaluation: when every plan ties, say so plainly instead of showing four identical results. */
+.tie { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-5) var(--s-6); border-radius: var(--r-lg); background: var(--marigold-soft); }
+.tie > span { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--marigold); color: var(--ink); }
+.tie b { font-size: 1.0625rem; }
+.tie p { margin: 2px 0 0; color: var(--ink-2); }

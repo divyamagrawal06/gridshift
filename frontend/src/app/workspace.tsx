@@ -27,6 +27,10 @@ type Workspace = {
   addOutage: (outage: Outage) => Promise<void>; simulateOutage: () => Promise<void>;
   /** Turns an announced (planned) cut into a certain one and replans, so no power work is placed in it. */
   confirmOutage: (id: string) => Promise<void>;
+  /** Sets when the working day starts and how long it runs, then replans. Deadlines move with the date. */
+  setWorkingDay: (start: string, hours: number) => Promise<void>;
+  /** Clears the progress that replanning around cuts recorded, so every task is planned again from scratch. */
+  startOver: () => Promise<void>;
   importCsv: (file: File) => void; addTask: (task: Task) => void; removeTask: (id: string) => void;
   setDependencies: (id: string, dependencies: string[]) => void;
   /** Backup-power answer from BackupCard (PR #3). While it recommends a run, Schedule previews that plan. */
@@ -133,9 +137,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const { workflow: current, schedule: currentSchedule } = latest.current;
     const next = { ...current, outages: [...current.outages.filter(item => item.id !== outage.id), outage] };
     setWorkflow(next);
-    if (outage.status === 'confirmed') await rescheduleWith(next, currentSchedule, outage);
+    // Only a cut that has already begun is replanned from the moment power went; a cut later in the day replans the whole day,
+    // so the day keeps its start time and no task is marked as done.
+    if (outage.status === 'confirmed' && new Date(outage.start).getTime() <= Date.now() && new Date(outage.end).getTime() > Date.now()) await rescheduleWith(next, currentSchedule, outage);
+    else if (outage.status === 'confirmed') await optimizeWith(next);
     else notify('Possible cut saved. Power work avoids it unless a deadline needs it.');
-  }, [notify, rescheduleWith]);
+  }, [notify, rescheduleWith, optimizeWith]);
 
   const confirmOutage = useCallback(async (id: string) => {
     const { workflow: current } = latest.current;
@@ -145,12 +152,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [optimizeWith]);
 
   const simulateOutage = useCallback(async () => {
-    const { workflow: current, schedule: currentSchedule } = latest.current;
+    const { workflow: current } = latest.current;
     const begin = new Date(current.horizon_start).getTime();
     const event: Outage = { id: `sim-${Date.now()}`, start: new Date(begin + 75 * 60_000).toISOString(), end: new Date(begin + 195 * 60_000).toISOString(), status: 'confirmed', scope: 'Demo workspace', source: 'Your outage simulation', reason: 'Unexpected supply interruption' };
     const next = { ...current, outages: [...current.outages, event] };
-    setWorkflow(next); await rescheduleWith(next, currentSchedule, event);
-  }, [rescheduleWith]);
+    // A what-if: replan the whole day around the cut, keeping the day's start time.
+    setWorkflow(next); await optimizeWith(next);
+  }, [optimizeWith]);
 
   const importCsv = useCallback((file: File) => {
     Papa.parse<Record<string, string>>(file, { header: true, skipEmptyLines: true, complete: ({ data }) => {
@@ -165,6 +173,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       notify(`Imported ${records.length.toLocaleString('en-IN')} past reports into the hour-of-day pattern. None were treated as upcoming outages.`, 'success');
     }, error: err => notify(`Couldn't read the CSV: ${err.message}`, 'error') });
   }, [notify]);
+
+  const setWorkingDay = useCallback(async (start: string, hours: number) => {
+    const { workflow: current } = latest.current;
+    const dayMs = 86_400_000;
+    const istDay = (iso: string) => Math.floor((new Date(iso).getTime() + 330 * 60_000) / dayMs);
+    const shift = (istDay(start) - istDay(current.horizon_start)) * dayMs;
+    const next = { ...current, horizon_start: start, horizon_hours: hours,
+      // A new day starts fresh: no work is carried over as already done.
+      tasks: current.tasks.map(t => ({ ...t, completed_minutes: 0, deadline: shift ? new Date(new Date(t.deadline).getTime() + shift).toISOString() : t.deadline })) };
+    setWorkflow(next); setSchedule(null);
+    await optimizeWith(next);
+  }, [optimizeWith]);
+
+  const startOver = useCallback(async () => {
+    const { workflow: current } = latest.current;
+    const next = { ...current, tasks: current.tasks.map(t => ({ ...t, completed_minutes: 0 })) };
+    setWorkflow(next); setSchedule(null);
+    await optimizeWith(next);
+  }, [optimizeWith]);
 
   const addTask = useCallback((task: Task) => { setWorkflow(w => ({ ...w, tasks: [...w.tasks, task] })); notify('Task added. Optimize to place it.'); }, [notify]);
   const removeTask = useCallback((id: string) => setWorkflow(w => ({ ...w, tasks: unlinkTask(w.tasks, id) })), []);
@@ -182,8 +209,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Workspace>(() => ({
     workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts,
-    dismissToast, notify, runOptimize, runEvaluation, addOutage, confirmOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, setBackupPlan, exportWorkspace,
-  }), [workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts, dismissToast, notify, runOptimize, runEvaluation, addOutage, confirmOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, exportWorkspace]);
+    dismissToast, notify, runOptimize, runEvaluation, addOutage, confirmOutage, setWorkingDay, startOver, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, setBackupPlan, exportWorkspace,
+  }), [workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts, dismissToast, notify, runOptimize, runEvaluation, addOutage, confirmOutage, setWorkingDay, startOver, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, exportWorkspace]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

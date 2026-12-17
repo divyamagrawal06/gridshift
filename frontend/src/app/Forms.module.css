@@ -28,3 +28,5 @@
 
 .actions { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }
 @media (max-width: 767px) { .actions > * { flex: 1; } }
+
+.dayEnd { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-weight: 600; color: var(--ink-2); }
