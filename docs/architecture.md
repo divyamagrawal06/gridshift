@@ -1,5 +1,17 @@
 # GridShift architecture
 
+![How GridShift runs on AWS: the web app, phone agent and chat apps reach one Lambda through API Gateway, with DynamoDB, S3, SQS and EventBridge around it](architecture.png)
+
+Also available as [SVG](architecture.svg). It shows the stack in `template.yaml`; optional parts need their settings before they do anything. Follow a number:
+
+1. **Web app.** Amplify serves the React app. It calls `/api/*`, and the Lambda solves the plan. `/api/optimize` returns a saved plan from DynamoDB when the same request was solved in the last 12 hours.
+2. **Phone call.** The voice agent calls `/api/voice/*`. The Lambda loads the shop's day from DynamoDB, replans and saves it. The Live call page reads the same saved day.
+3. **Chat.** The webhook checks the sender's secret or signature and puts the message on the SQS inbox. The worker runs the command, saves the workspace and reply in DynamoDB, and puts the reply on the SQS outbox for the delivery Lambda.
+4. **Cut notices.** EventBridge starts the Lambda every hour. It reads the Tata Power-DDL page and saves the list in DynamoDB.
+5. **Evening call.** At 7 PM IST, if switched on, EventBridge starts the Lambda. It finds tomorrow's cut, plans the day, and asks Sarvam to phone the shop.
+
+The same flows as a text diagram:
+
 ```mermaid
 flowchart LR
   H[Household / microbusiness] -->|React + TypeScript PWA| A[Amplify Hosting]
@@ -44,11 +56,11 @@ flowchart LR
 - **Voice tools** (`voice.py`) keep one shop's jobs and plan, and replan when the caller reports a cut. The agent only handles speech and language, so every plan, time and deadline comes from the solver. They also plan a generator run and can link a call to a bot workspace.
 - **Live page** (`live.py`) serves one read-only view of the shared demo shop at `GET /api/live-plan`. `POST /api/demo/reset` restores the demo day and is off unless a `DemoPin` of at least 8 characters is set.
 - **Announced cuts** (`notices.py`) reads Tata Power-DDL's public notice page once an hour, reduces it to validated rows and saves the list. `GET /api/upcoming-cuts` only reads the saved list and never contacts the utility. If nothing is saved, it falls back to the bundled `cuts-snapshot.json`.
-- **Evening-before call** (`calls.py`) finds tomorrow's cut for the configured area, plans the day around it, and asks Sarvam Voice Agents to place one call to the single number stored in Parameter Store. A DynamoDB conditional write acts as a 24-hour lock so a repeat run cannot call twice. The EventBridge rule is `DISABLED` unless `EveningCallSchedule` is set to `ENABLED`.
+- **Evening-before call** (`calls.py`) finds tomorrow's cut for the configured area, plans the day around it, and asks Sarvam Voice Agents to place one call to the single number stored in Parameter Store. A DynamoDB conditional write allows at most one call every two minutes, so two requests at once cannot both call. The EventBridge rule is `DISABLED` unless `EveningCallSchedule` is set to `ENABLED`.
 - **Bot worker and delivery** are two more Lambdas. The worker reads the FIFO inbox queue, claims each provider event ID so repeats are ignored, runs the shared scheduling commands, and queues the reply. The delivery Lambda sends replies from the FIFO outbox queue to Telegram or WhatsApp, one at a time to keep each chat in order. Each queue has a dead-letter queue (five receives). The previous standard inbox queue stays attached to the worker until its backlog is drained.
 - **DynamoDB** has two on-demand tables with TTL and encryption. The schedule cache table keeps schedule responses for 12 hours, keyed by a SHA-256 request hash (task IDs and timestamps, not titles or the submitted workflow). The same table also holds the voice shop's day (48 hours), the saved announced cuts, and the call lock. The bot workspaces table holds linked chat workspaces and processed event IDs.
 - **S3** holds the small derived historical summaries as private, encrypted objects. The Lambda has read-only access to those two objects. Uploading the aggregates is a post-deploy step.
-- **Secrets Manager and Parameter Store** hold every credential. The stack takes secret identifiers, never values. Secret values are fetched at runtime and cached for up to five minutes per Lambda environment. Call settings (including the Sarvam key and the number to call) come from Parameter Store under `/gridshift/calls`.
+- **Secrets Manager and Parameter Store** hold the bot, voice and Sarvam credentials. The stack takes Secrets Manager identifiers for the bot and voice ones, not their values. The exception is the demo reset PIN, a `NoEcho` stack parameter that becomes a Lambda environment variable. Secret values are fetched at runtime and cached for up to five minutes per Lambda environment. Call settings (including the Sarvam key and the number to call) come from Parameter Store under `/gridshift/calls`.
 
 ## Scheduling objective
 
