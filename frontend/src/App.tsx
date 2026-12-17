@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { MotionConfig } from 'motion/react';
+import Architecture from './Architecture';
 import Home from './Home';
 import SignIn from './SignIn';
 
@@ -29,6 +30,7 @@ export function AppRoutes() {
       <Route path="/" element={<HomeRoute />} />
       <Route path="/login" element={<SignIn />} />
       <Route path="/app/*" element={<Suspense fallback={<Loading />}><AppSection /></Suspense>} />
+      <Route path="/architecture" element={<Architecture />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   </MotionConfig>;
