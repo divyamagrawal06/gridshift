@@ -1,0 +1,11 @@
+# Keep the build context small, and never send a WhatsApp login or chat data into an image.
+**
+!backend/requirements.txt
+!backend/app/**
+!local-bot/package.json
+!local-bot/package-lock.json
+!local-bot/runner.py
+!local-bot/friendly.py
+!local-bot/bridge.mjs
+!local-bot/start.sh
+**/__pycache__

@@ -23,3 +23,21 @@ node local-bot/bridge.mjs                     # terminal 2: scan the QR code (al
 On the bot phone: WhatsApp → Settings → Linked devices → Link a device, and scan the code. After that, anyone who messages that number gets GridShift: send *hi*, choose a language, then tap options (or type *plan my day*, *power gone*, *bijli gayi*). Interactive buttons and lists are a WhatsApp Business API feature and are not shown on regular accounts, so menus are single-choice polls.
 
 The bot answers only while both processes run and the laptop is awake and online. `local-bot/auth/` holds the linked-device login: keep it private; delete it and unlink the device on the phone to log out.
+
+## Run it on AWS (always on)
+
+The bot keeps a WhatsApp Web connection open, so it runs on a small always-on server rather than Lambda. `Dockerfile` packs both processes into one container, and `deploy-aws.sh` sets it up on EC2:
+
+1. Launch an EC2 instance: **Amazon Linux 2023**, **t3.small**, region ap-south-1. No inbound ports are needed; the bot only connects out.
+2. Paste `local-bot/deploy-aws.sh` as the instance's **User data** at launch, or connect and run `sudo bash deploy-aws.sh`. It installs Docker, clones the repo (`GRIDSHIFT_REPO` and `GRIDSHIFT_BRANCH` override which) and starts the `gridshift-bot` container with `--restart unless-stopped`.
+3. Connect, run `sudo docker logs -f gridshift-bot` and scan the QR code once. The login and the workspaces live in the `gridshift-auth` and `gridshift-data` Docker volumes, so they survive restarts and updates.
+
+Run the script again to update to the latest code. Stop the laptop copy first: one WhatsApp number should be linked to one running bot. If the phone unlinks the device, the bot clears the old login and restarts with a new QR code in the logs.
+
+The same image runs anywhere Docker does:
+
+```bash
+docker build -f local-bot/Dockerfile -t gridshift-bot .
+docker run -d --name gridshift-bot --restart unless-stopped \
+  -v gridshift-auth:/app/local-bot/auth -v gridshift-data:/app/local-bot/data gridshift-bot
+```

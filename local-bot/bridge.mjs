@@ -11,7 +11,7 @@ import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, getAggregate
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import QRCode from 'qrcode';
-import { rmSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -49,8 +49,12 @@ async function start() {
     if (connection === 'open') { rmSync(QR_FILE, { force: true }); console.log('Connected. GridShift is answering WhatsApp messages. Press Ctrl+C to stop.'); }
     if (connection === 'close') {
       const loggedOut = lastDisconnect?.error?.output?.statusCode === DisconnectReason.loggedOut;
-      if (loggedOut) console.log('Logged out from the phone. Delete local-bot/auth and run again to link.');
-      else { console.log('Connection dropped, reconnecting...'); start(); }
+      if (loggedOut) {
+        // The saved login is no longer valid: clear it, so the next start (or the server's restart) shows a new QR code.
+        for (const file of readdirSync(AUTH_DIR)) rmSync(path.join(AUTH_DIR, file), { recursive: true, force: true });
+        console.log('Logged out from the phone. Run the bot again and scan the new QR code to link.');
+        process.exit(1);
+      } else { console.log('Connection dropped, reconnecting...'); start(); }
     }
   });
 
