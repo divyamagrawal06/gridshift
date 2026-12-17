@@ -5,26 +5,50 @@ flowchart LR
   H[Household / microbusiness] -->|React + TypeScript PWA| A[Amplify Hosting]
   A -->|IndexedDB + service worker| L[Local workflow and last schedule]
   A -->|HTTPS JSON| G[API Gateway]
+  P[Phone call · Sarvam Voice Agents] -->|bearer-token tool calls| G
+  C[Telegram / WhatsApp] -->|webhooks| G
   G --> F[Python Lambda · FastAPI + OR-Tools CP-SAT]
-  F -->|12-hour result cache| D[(DynamoDB on-demand)]
+  F -->|schedule cache, voice day state, saved cuts, call lock| D[(DynamoDB · schedule cache table)]
   F -->|read only historical aggregate| S[(Private S3 bucket)]
-  S --> T[TrustBridge-derived summary]
+  S --> T[TrustBridge and ESMI summaries]
+  F -->|linked workspaces| B[(DynamoDB · bot workspaces)]
+  F -->|enqueue update| Q1[[SQS inbox · FIFO]]
+  Q1 --> W[Bot worker Lambda]
+  W --> B
+  W -->|reply| Q2[[SQS outbox · FIFO]]
+  Q2 --> X[Bot delivery Lambda]
+  X --> C
+  R[Secrets Manager and Parameter Store] -.->|credentials, call settings| F
   U[Manual planned / confirmed outage entry] --> A
   E[Historical report CSV import] --> A
-  W[EventBridge schedules] -->|hourly; 7 PM call is off by default| F
+  W2[EventBridge schedules] -->|hourly; 7 PM call is off by default| F
   F -->|hourly read| N[Tata Power-DDL notice page]
   F -->|evening-before call| V[Sarvam Voice Agents]
 ```
 
+## Entry points
+
+| Entry point | Reaches the backend through | Notes |
+|---|---|---|
+| Web app (React PWA) | `/api/*` | Home page, planner at `/app`, and the Live call page at `/app/live`. |
+| Phone voice agent | `/api/voice/*` | Bearer-token tools that keep the day's jobs, replan on a cut and plan a generator run. Every reply carries a `say` string for the agent to speak. |
+| Linked phone session | `/api/voice/link/exchange`, `/api/voice/linked/*` | A signed session assertion links a call to a chat workspace. |
+| Telegram and WhatsApp | `/webhooks/telegram`, `/webhooks/whatsapp` | The webhook only verifies and enqueues. The worker does the work. |
+| EventBridge | The same Lambda, with `{"gridshift_task": ...}` | `refresh-notices` every hour, `call-ahead` at 7 PM IST when switched on. |
+
 ## Runtime responsibilities
 
 - **Amplify Hosting** builds and serves the static responsive PWA. Its environment variable `VITE_API_BASE_URL` points to the API Gateway stage. Service-worker caching keeps the app shell available; IndexedDB stores the workflow and last schedule on the device.
-- **API Gateway** exposes health, historical summary, optimize, reschedule, evaluation and backup-plan endpoints. CORS is open by default for the starter build; set `ALLOWED_ORIGINS` to the exact Amplify domain before inviting real users.
-- **Lambda** validates task DAGs and outage inputs, runs CP-SAT on 15-minute slots, applies checkpoint recovery for a supplied in-progress schedule, and simulates four policies against the same event list. The solver has a 3-second search budget per schedule (about 10 seconds of solving in total for an evaluation or a backup plan; a stress test with 100 tasks and 500 cuts took about 14 seconds locally) and the Lambda a 30-second timeout / 1,024 MB memory allocation.
-- **DynamoDB** is an optional 12-hour cache for schedule responses only. It stores the request hash and task IDs/timestamps in the result, not task titles or the submitted workflow. TTL removes expired entries asynchronously.
-- **S3** holds the small derived historical summary as a private, encrypted object. The Lambda has read-only access to that single object. Uploading the aggregate is a post-deploy step.
-
-- **EventBridge** asks the same Lambda to refresh the announced cuts every hour and, only if switched on, to place the evening-before call at 7 PM IST. `GET /api/upcoming-cuts` serves the saved list and never contacts the utility. See [voice-agent.md](voice-agent.md) for the call.
+- **API Gateway** exposes health, historical summary, optimize, reschedule, evaluation and backup-plan endpoints, plus the voice tools, upcoming cuts, the live demo plan and the two chat webhooks. CORS is open by default for the starter build; set `ALLOWED_ORIGINS` to the exact Amplify domain before inviting real users.
+- **Lambda (`GridShiftFunction`)** is one FastAPI app behind Mangum. It validates task DAGs and outage inputs, runs CP-SAT on 15-minute slots, applies checkpoint recovery for a supplied in-progress schedule, and simulates four policies against the same event list. The solver has a 3-second search budget per schedule (about 10 seconds of solving in total for an evaluation or a backup plan; a stress test with 100 tasks and 500 cuts took about 14 seconds locally) and the Lambda a 30-second timeout / 1,024 MB memory allocation. Automatic retries are off, because a repeated run could place a second phone call.
+- **Voice tools** (`voice.py`) keep one shop's jobs and plan, and replan when the caller reports a cut. The agent only handles speech and language, so every plan, time and deadline comes from the solver. They also plan a generator run and can link a call to a bot workspace.
+- **Live page** (`live.py`) serves one read-only view of the shared demo shop at `GET /api/live-plan`. `POST /api/demo/reset` restores the demo day and is off unless a `DemoPin` of at least 8 characters is set.
+- **Announced cuts** (`notices.py`) reads Tata Power-DDL's public notice page once an hour, reduces it to validated rows and saves the list. `GET /api/upcoming-cuts` only reads the saved list and never contacts the utility. If nothing is saved, it falls back to the bundled `cuts-snapshot.json`.
+- **Evening-before call** (`calls.py`) finds tomorrow's cut for the configured area, plans the day around it, and asks Sarvam Voice Agents to place one call to the single number stored in Parameter Store. A DynamoDB conditional write acts as a 24-hour lock so a repeat run cannot call twice. The EventBridge rule is `DISABLED` unless `EveningCallSchedule` is set to `ENABLED`.
+- **Bot worker and delivery** are two more Lambdas. The worker reads the FIFO inbox queue, claims each provider event ID so repeats are ignored, runs the shared scheduling commands, and queues the reply. The delivery Lambda sends replies from the FIFO outbox queue to Telegram or WhatsApp, one at a time to keep each chat in order. Each queue has a dead-letter queue (five receives). The previous standard inbox queue stays attached to the worker until its backlog is drained.
+- **DynamoDB** has two on-demand tables with TTL and encryption. The schedule cache table keeps schedule responses for 12 hours, keyed by a SHA-256 request hash (task IDs and timestamps, not titles or the submitted workflow). The same table also holds the voice shop's day (48 hours), the saved announced cuts, and the call lock. The bot workspaces table holds linked chat workspaces and processed event IDs.
+- **S3** holds the small derived historical summaries as private, encrypted objects. The Lambda has read-only access to those two objects. Uploading the aggregates is a post-deploy step.
+- **Secrets Manager and Parameter Store** hold every credential. The stack takes secret identifiers, never values. Secret values are fetched at runtime and cached for up to five minutes per Lambda environment. Call settings (including the Sarvam key and the number to call) come from Parameter Store under `/gridshift/calls`.
 
 ## Scheduling objective
 
@@ -34,6 +58,6 @@ Durations are rounded up to 15-minute slots. Deadline and outage behavior is the
 
 ## Trust boundaries and privacy
 
-Task content remains on the device until the user explicitly requests optimization or evaluation. Requests are sent to the API for those operations. The optional cache stores only the schedule result under a SHA-256 request hash and expires in 12 hours. There is no authentication or account model in this MVP. Do not use the shared API for sensitive business or household data until authentication, access control, and deletion are added.
+Task content remains on the device until the user explicitly requests optimization or evaluation. Requests are sent to the API for those operations. The optional cache stores only the schedule result under a SHA-256 request hash and expires in 12 hours. The web API has no authentication or account model in this MVP. The phone tools need a bearer token, and the chat bots keep each user's tasks in a workspace in DynamoDB until they send `/delete workspace`. The phone demo shares a single shop for every caller. Do not use the shared API for sensitive business or household data until authentication, access control, and deletion are added.
 
 Historical and manually imported records stay local in the browser. The preloaded summary is aggregate-only. No source dataset is treated as a live feed.
