@@ -15,6 +15,7 @@ const day = (id: string, title: string): Workflow => ({
 });
 const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
 const ids = async (key?: string) => (await loadWorkspace(key))?.workflow.tasks.map(task => task.id);
+const openMenu = (name: string) => fireEvent.click(screen.getAllByRole('button', { name: new RegExp(name) })[0]);
 const slow = { timeout: 5000 };
 
 describe('Accounts', () => {
@@ -31,7 +32,8 @@ describe('Accounts', () => {
     expect((await screen.findAllByText('Machine work for orders', {}, slow)).length).toBeGreaterThan(0);
     expect(screen.queryByText('Bake morning batch')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Live call' })).toBeNull();
-    expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0);
+    openMenu('My business');
+    expect(screen.getByRole('menuitem', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('signs in to a fresh bakery day and back out, leaving the visitor’s own work alone', async () => {
@@ -39,12 +41,13 @@ describe('Accounts', () => {
     await saveWorkspace(day('old', 'Yesterday’s cake'), null, 'bakery');
     open('/login');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to the demo' }));
-    expect(await screen.findByText('Signed in as', {}, slow)).toBeInTheDocument();
+    expect(await screen.findByText('Demo account', {}, slow)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Live call' }).length).toBeGreaterThan(0);
     await waitFor(async () => expect(await ids('bakery')).toEqual(bakeryWorkflow().tasks.map(task => task.id)));
     expect(await ids()).toEqual(['mine']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    openMenu(ACCOUNTS.bakery.name);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { level: 1, name: /Which orders can I still deliver/ })).toBeInTheDocument();
     cleanup();
     open('/app/workflow');
@@ -62,12 +65,14 @@ describe('Accounts', () => {
   it('opens the live call page from its address and signs in to the bakery', async () => {
     open('/app/live');
     expect(await screen.findByRole('heading', { level: 1, name: 'Live call' }, slow)).toBeInTheDocument();
-    expect(screen.getByText(ACCOUNTS.bakery.name)).toBeInTheDocument();
+    expect(screen.getAllByText(ACCOUNTS.bakery.name).length).toBeGreaterThan(0);
   });
 
   it('can sign out from the live call page', async () => {
     open('/app/live');
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }, slow));
+    await screen.findByRole('heading', { level: 1, name: 'Live call' }, slow);
+    openMenu(ACCOUNTS.bakery.name);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { level: 1, name: /Which orders can I still deliver/ })).toBeInTheDocument();
     expect(localStorage.getItem('gridshift-account')).toBeNull();
   });

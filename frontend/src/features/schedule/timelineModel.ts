@@ -18,7 +18,7 @@ export function pct(workflow: Workflow, instant: number): number {
 }
 
 /** One row per task, in the order work happens: scheduled by start time, then done, then unplaced. */
-export function timelineRows(workflow: Workflow, schedule: Schedule | null): TimelineRow[] {
+export function timelineRows(workflow: Workflow, schedule: Schedule | null, view: Workflow = workflow): TimelineRow[] {
   const h = horizon(workflow);
   const placements = new Map((schedule?.placements ?? []).map(p => [p.task_id, p]));
   const rows = workflow.tasks.map((task): TimelineRow => {
@@ -28,8 +28,8 @@ export function timelineRows(workflow: Workflow, schedule: Schedule | null): Tim
     if (schedule && !placement) state = 'unscheduled';
     const start = state === 'scheduled' ? new Date(placement!.start).getTime() : h.start;
     const end = state === 'scheduled' ? new Date(placement!.end).getTime() : start + (task.duration_minutes - task.completed_minutes) * MS;
-    const left = pct(workflow, start);
-    return { task, placement, state, start, end, left, width: Math.max(0.8, pct(workflow, end) - left) };
+    const left = pct(view, start);
+    return { task, placement, state, start, end, left, width: Math.max(0.4, pct(view, end) - left) };
   });
   const rank: Record<RowState, number> = { scheduled: 0, preview: 0, done: 1, unscheduled: 2 };
   return rows.sort((a, b) => rank[a.state] - rank[b.state] || (a.state === 'scheduled' ? a.start - b.start : 0));
@@ -60,4 +60,12 @@ export function hourTicks(workflow: Workflow, maxTicks = 12): { at: number; left
 export function nowPosition(workflow: Workflow, now = Date.now()): number | null {
   const h = horizon(workflow);
   return now >= h.start && now <= h.end ? pct(workflow, now) : null;
+}
+
+/** The whole calendar day (India time, midnight to midnight) that the working day falls in, for display. */
+export function wholeDay(workflow: Workflow): Workflow {
+  const day = 24 * 60 * MS, ist = 330 * MS;
+  const start = Math.floor((new Date(workflow.horizon_start).getTime() + ist) / day) * day - ist;
+  const end = Math.max(start + day, horizon(workflow).end);
+  return { ...workflow, horizon_start: new Date(start).toISOString(), horizon_hours: Math.ceil((end - start) / (60 * MS)) };
 }

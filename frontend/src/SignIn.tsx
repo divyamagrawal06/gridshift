@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArrowRight, Zap } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { Logo } from './components/Logo';
 import { ACCOUNTS, setAccount } from './app/account';
 import { clearWorkspace } from './storage';
 import './home.css';
@@ -17,7 +18,7 @@ export default function SignIn() {
     navigate('/app');
   };
   return <div className="gh gh-signin">
-    <header className="gh-header gh-wrap"><Link className="gh-brand" to="/"><span><Zap size={20} fill="currentColor" aria-hidden="true" /></span>GridShift</Link></header>
+    <header className="gh-header gh-wrap"><Link className="gh-brand" to="/" aria-label="GridShift home"><Logo size={40} /></Link></header>
     <main className="gh-wrap">
       <h1>Sign in</h1>
       <div className="gh-accounts">

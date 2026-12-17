@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 export type AccountId = 'guest' | 'bakery';
 export type Account = {
-  id: AccountId; name: string;
+  id: AccountId; name: string; initials: string; note: string;
   /** Where this account's workspace is kept on this device. Guests keep the key used before accounts existed. */
   storeKey: string;
   /** The phone agent and the Live call page follow this business's day. */
@@ -11,8 +11,8 @@ export type Account = {
 
 /** Not a security boundary: the bakery is a public sample, so it opens without a password. */
 export const ACCOUNTS: Record<AccountId, Account> = {
-  guest: { id: 'guest', name: 'Your business', storeKey: 'current', phoneAgent: false },
-  bakery: { id: 'bakery', name: 'Asha’s Bakery', storeKey: 'bakery', phoneAgent: true },
+  guest: { id: 'guest', name: 'My business', initials: 'MB', note: 'Saved on this device', storeKey: 'current', phoneAgent: false },
+  bakery: { id: 'bakery', name: 'Asha’s Bakery', initials: 'AB', note: 'Demo account', storeKey: 'bakery', phoneAgent: true },
 };
 
 const KEY = 'gridshift-account';

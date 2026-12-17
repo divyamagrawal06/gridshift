@@ -1,12 +1,12 @@
 .wrap { display: grid; gap: var(--s-3); }
-.canvas { height: 440px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); overflow: hidden; }
-.canvas :global(.react-flow__controls) { box-shadow: none; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.canvas { height: 440px; border-radius: var(--r-lg); background: var(--mist); overflow: hidden; }
+.canvas :global(.react-flow__controls) { box-shadow: var(--shadow-pop); border: 0; border-radius: var(--r-md); overflow: hidden; }
 .canvas :global(.react-flow__controls-button) { border-bottom-color: var(--line); }
 .canvas :global(.react-flow__connectionline path) { stroke: var(--ember); stroke-width: 2; }
 
 .node {
   display: grid; align-content: center; gap: 2px; width: 200px; height: 64px; padding: 0 var(--s-4);
-  border: 2px solid var(--ink); border-radius: var(--r-md); background: var(--surface); cursor: grab;
+  border: 0; border-radius: 16px; background: var(--surface); cursor: grab; box-shadow: 0 1px 2px rgb(19 32 28 / .08), 0 8px 20px -12px rgb(11 46 41 / .3);
 }
 .node[data-power='true'] { background: var(--marigold); }
 :global(.react-flow__node.selected) .node { box-shadow: 0 0 0 3px var(--ember); }
