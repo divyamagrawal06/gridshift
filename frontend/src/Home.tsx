@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { ArrowRight, CalendarClock, House, ListChecks, PlugZap, Shuffle, TimerOff, TrendingDown, Zap } from 'lucide-react';
 import './home.css';
@@ -136,7 +137,7 @@ export default function Home() {
     <header className="gh-header gh-wrap">
       <a className="gh-brand" href="#home"><span><Zap size={20} fill="currentColor" aria-hidden="true" /></span>GridShift</a>
       <nav aria-label="Page sections"><a href="#problem">The problem</a><a href="#replan">Replanning</a><a href="#how">How it works</a></nav>
-      <a className="gh-button gh-button-small" href={PLANNER_HASH}>Open planner</a>
+      <div className="gh-header-actions"><Link className="gh-signin-link" to="/login">Sign in</Link><a className="gh-button gh-button-small" href={PLANNER_HASH}>Open planner</a></div>
     </header>
 
     <main>

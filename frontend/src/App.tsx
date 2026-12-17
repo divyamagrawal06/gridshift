@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { MotionConfig } from 'motion/react';
 import Home from './Home';
+import SignIn from './SignIn';
 
 // If the planner chunk fails to load (an open tab holding an old build or an outdated dev bundle),
 // reload once to fetch the current one instead of leaving a blank page.
@@ -26,6 +27,7 @@ export function AppRoutes() {
   return <MotionConfig reducedMotion="user">
     <Routes>
       <Route path="/" element={<HomeRoute />} />
+      <Route path="/login" element={<SignIn />} />
       <Route path="/app/*" element={<Suspense fallback={<Loading />}><AppSection /></Suspense>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

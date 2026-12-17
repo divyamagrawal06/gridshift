@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { SmoothNavLink } from '../lib/viewTransition';
-import { Activity, CircleHelp, Clock3, GitBranch, LayoutGrid, Layers3, PhoneCall } from 'lucide-react';
+import { Activity, CircleHelp, Clock3, GitBranch, LayoutGrid, Layers3, LogIn, LogOut, PhoneCall } from 'lucide-react';
 import { useWorkspace } from './workspace';
+import { setAccount, useAccount } from './account';
 import { HowWeKnow } from './HowWeKnow';
 import { OutageForm, TaskForm } from './Forms';
 import { Toasts } from '../components/Feedback';
@@ -16,7 +17,7 @@ const NAV = [
   { to: '/app', label: 'Overview', icon: LayoutGrid, end: true },
   { to: '/app/workflow', label: 'Workflow', icon: GitBranch },
   { to: '/app/schedule', label: 'Schedule', icon: Clock3 },
-  { to: '/app/live', label: 'Live call', icon: PhoneCall },
+  { to: '/app/live', label: 'Live call', icon: PhoneCall, phoneAgent: true },
   { to: '/app/evaluation', label: 'Evaluation', icon: Activity },
   { to: '/app/data', label: 'Data', icon: Layers3 },
 ];
@@ -33,6 +34,11 @@ export function AppLayout() {
   // Exactly one Home link at a time: the sidebar on larger screens, the top bar on phones.
   const phone = useMedia(PHONE);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const account = useAccount();
+  const signedIn = account.id !== 'guest';
+  const nav = NAV.filter(item => !item.phoneAgent || account.phoneAgent);
+  const signOut = () => { navigate('/'); setAccount('guest'); };
   const isActive = (item: typeof NAV[number]) => item.end ? pathname === item.to || pathname === `${item.to}/` : pathname.startsWith(item.to);
   // Decided once per page, so a re-render (a toast, a saved change) never cuts the entrance short.
   const firstVisit = useMemo(() => !visited.has(pathname), [pathname]);
@@ -49,12 +55,15 @@ export function AppLayout() {
       <aside className={styles.sidebar}>
         <Link to="/" className={styles.brand} aria-label="GridShift"><Logo inverse /></Link>
         <nav aria-label="App">
-          <ul className={styles.nav}>{NAV.map(item => <li key={item.to}><SmoothNavLink to={item.to} end={item.end} className={styles.navLink}>
+          <ul className={styles.nav}>{nav.map(item => <li key={item.to}><SmoothNavLink to={item.to} end={item.end} className={styles.navLink}>
             {isActive(item) && pill('nav-pill')}<item.icon size={18} aria-hidden />{item.label}
             {item.label === 'Schedule' && scheduled ? <span className={styles.badge}>{scheduled}<span className="visually-hidden"> tasks placed</span></span> : null}
           </SmoothNavLink></li>)}</ul>
         </nav>
         <div className={styles.sidebarFoot}>
+          {signedIn && <p className={styles.account}><span>Signed in as</span><b>{account.name}</b></p>}
+          {signedIn ? <button type="button" className={styles.howButton} onClick={signOut}><LogOut size={18} aria-hidden />Sign out</button>
+            : <Link to="/login" className={styles.howButton}><LogIn size={18} aria-hidden />Sign in</Link>}
           {!phone && <HomeLink />}
           <button type="button" className={styles.howButton} onClick={ui.openHowWeKnow}><CircleHelp size={18} aria-hidden />How we know</button>
         </div>
@@ -62,7 +71,8 @@ export function AppLayout() {
 
       <header className={styles.phoneBar}>
         <Link to="/" className={styles.brand} aria-label="GridShift"><Logo inverse /></Link>
-        <div className={styles.phoneBarEnd}>{phone && <HomeLink />}<button type="button" className={styles.iconButton} onClick={ui.openHowWeKnow} aria-label="How we know"><CircleHelp size={20} aria-hidden /></button></div>
+        <div className={styles.phoneBarEnd}>{phone && <HomeLink />}{signedIn ? <button type="button" className={styles.iconButton} onClick={signOut} aria-label={`Sign out of ${account.name}`}><LogOut size={20} aria-hidden /></button>
+          : <Link to="/login" className={styles.iconButton} aria-label="Sign in"><LogIn size={20} aria-hidden /></Link>}<button type="button" className={styles.iconButton} onClick={ui.openHowWeKnow} aria-label="How we know"><CircleHelp size={20} aria-hidden /></button></div>
       </header>
 
       <main id="main" className={styles.main} tabIndex={-1}>
@@ -72,7 +82,7 @@ export function AppLayout() {
       </main>
 
       <nav className={styles.tabbar} aria-label="App">
-        {NAV.map(item => <SmoothNavLink key={item.to} to={item.to} end={item.end} className={styles.tab}>{isActive(item) && pill('tab-pill')}<item.icon size={20} aria-hidden /><span>{item.label}</span></SmoothNavLink>)}
+        {nav.map(item => <SmoothNavLink key={item.to} to={item.to} end={item.end} className={styles.tab}>{isActive(item) && pill('tab-pill')}<item.icon size={20} aria-hidden /><span>{item.label}</span></SmoothNavLink>)}
       </nav>
     </div>
     <Toasts toasts={workspace.toasts} onDismiss={workspace.dismissToast} />

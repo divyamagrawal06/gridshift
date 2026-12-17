@@ -186,7 +186,7 @@ Off by default. Deploy with the stack parameter `EveningCallSchedule=ENABLED` to
 
 ## Live call page
 
-Choose Live call in the menu. The address then contains `view=live`, so a refresh stays on the page. It reads `GET /api/live-plan` about every 2 seconds while the page is visible and shows the power, what to do now and next, the jobs at risk, the generator answer and a timeline. If it cannot reach the API it says "Not connected" and dims the last plan.
+Choose **Sign in** on the website, open the demo bakery, then choose Live call in the menu. Opening `/app/live` directly signs in to the bakery for you. Other workspaces do not show this page, because the phone agent only follows the demo bakery. The address then contains `view=live`, so a refresh stays on the page. It reads `GET /api/live-plan` about every 2 seconds while the page is visible and shows the power, what to do now and next, the jobs at risk, the generator answer and a timeline. If it cannot reach the API it says "Not connected" and dims the last plan.
 
 The endpoint needs no token and only ever returns `demo-shop`, so job names said by callers are public. It leaves out workers and machines. Keep real names and orders out of the demo.
 

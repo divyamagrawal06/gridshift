@@ -5,7 +5,8 @@ import { loadWorkspace, saveWorkspace } from '../storage';
 import { reportRowsToOutages } from '../imports';
 import { removeTask as unlinkTask } from '../workflow';
 import { istHour } from '../lib/format';
-import { demoWorkflow } from './demo';
+import { bakeryWorkflow, demoWorkflow } from './demo';
+import type { Account } from './account';
 import type { BackupPlan, EsmiHistoricalSummary, Evaluation, Outage, Schedule, Task, Workflow } from '../types';
 
 export type Historical = {
@@ -47,8 +48,11 @@ function hourlyIndex(summary: Historical): Record<number, number> {
 
 const reason = (error: unknown) => error instanceof Error ? error.message : 'offline';
 
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [workflow, setWorkflow] = useState<Workflow>(() => demoWorkflow());
+/** One account's workspace. Mount it with `key={account.id}`: a switch must start over, or one account's plan is saved over the other's. */
+export function WorkspaceProvider({ account, children }: { account: Account; children: ReactNode }) {
+  const { storeKey } = account;
+  const importedKey = storeKey === 'current' ? 'gridshift-imported-count' : `gridshift-imported-count-${storeKey}`;
+  const [workflow, setWorkflow] = useState<Workflow>(() => account.id === 'bakery' ? bakeryWorkflow() : demoWorkflow());
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [historical, setHistorical] = useState<Historical | null>(null);
@@ -56,7 +60,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [restored, setRestored] = useState(false);
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking');
   const [pending, setPending] = useState<Pending>(null);
-  const [importedCount, setImportedCount] = useState(() => Number(localStorage.getItem('gridshift-imported-count') ?? 0));
+  const [importedCount, setImportedCount] = useState(() => Number(localStorage.getItem(importedKey) ?? 0));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [backupPlan, setBackupPlan] = useState<BackupPlan | null>(null);
   const toastId = useRef(0);
@@ -74,7 +78,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const historical_hourly_risk = hourlyIndex(summary);
       setWorkflow(current => ({ ...current, historical_hourly_risk }));
     };
-    loadWorkspace().then(saved => {
+    loadWorkspace(storeKey).then(saved => {
       if (saved) {
         setWorkflow(current => ({ ...saved.workflow, historical_hourly_risk: Object.keys(current.historical_hourly_risk).length ? current.historical_hourly_risk : saved.workflow.historical_hourly_risk }));
         setSchedule(saved.schedule);
@@ -88,11 +92,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (trustbridge) applyHistorical({ ...trustbridge, ...(esmi ? { esmi_sample: esmi } : {}) } as Historical);
       else { setHistorical(null); setHistoricalStatus('missing'); }
     }));
-  }, []);
+  }, [storeKey]);
 
   // Saving before the stored workspace is restored would overwrite it with the demo.
-  useEffect(() => { if (restored) saveWorkspace(workflow, schedule); }, [restored, workflow, schedule]);
-  useEffect(() => { localStorage.setItem('gridshift-imported-count', String(importedCount)); }, [importedCount]);
+  useEffect(() => { if (restored) saveWorkspace(workflow, schedule, storeKey); }, [restored, workflow, schedule, storeKey]);
+  useEffect(() => { localStorage.setItem(importedKey, String(importedCount)); }, [importedCount, importedKey]);
   // A backup answer belongs to the workflow it was asked about (same rule as main's App.tsx).
   useEffect(() => { setBackupPlan(null); }, [workflow]);
 
