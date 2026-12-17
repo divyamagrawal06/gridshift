@@ -2,9 +2,10 @@
 @media (max-width: 1023px) { .multiples { grid-template-columns: 1fr; gap: var(--s-7); } }
 
 .chart { display: grid; align-content: start; gap: var(--s-4); margin: 0; }
-.chart figcaption { display: grid; gap: 2px; }
-.chart figcaption b { font-weight: 600; }
-.chart figcaption span { font-size: var(--fs-small); color: var(--ink-3); }
+.chart figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.chart figcaption b { font-weight: 600; font-size: 1.0625rem; }
+.icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--marigold-soft); color: var(--ember); }
+.lower { padding: 2px 8px; border-radius: var(--r-pill); background: var(--mist); font-size: var(--fs-micro); font-weight: 600; color: var(--ink-3); }
 
 .bars { display: grid; gap: var(--s-2); }
 .same { font-family: var(--font-display); font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; }
@@ -12,7 +13,7 @@
 .name { font-size: var(--fs-small); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar[data-us='true'] .name { color: var(--ink); font-weight: 600; }
 .track { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
-.fill { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--chart-other); transform-origin: left; }
+.fill { display: block; height: 16px; border-radius: 8px; background: var(--chart-other); transform-origin: left; }
 .multiples[data-animate='true'] .fill { animation: grow var(--dur-slow) var(--ease-out) both; }
 .bar[data-us='true'] .fill { background: var(--chart-us); }
 .bar[data-hover='true'] .fill { opacity: .85; }
@@ -21,7 +22,7 @@
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
-.table th, .table td { padding: var(--s-2) var(--s-3); text-align: left; border-bottom: 1px solid var(--line); }
+.table th, .table td { padding: var(--s-2) var(--s-3); text-align: left; border-bottom: 1px solid rgb(19 32 28 / .06); }
 .table thead th { font-weight: 600; color: var(--ink-2); }
 .table tbody th { font-weight: 500; }
 .table tr[data-us='true'] th { font-weight: 700; color: var(--ink); }

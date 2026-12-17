@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, CalendarClock, House, ListChecks, PlugZap, Shuffle, TimerOff, TrendingDown, Zap } from 'lucide-react';
+import { Logo } from './components/Logo';
 import './home.css';
 
 const PLANNER_HASH = '#planner';
@@ -120,21 +121,21 @@ function Replan() {
 }
 
 const problems = [
-  { icon: TimerOff, title: 'Work stops mid-task', text: 'A cut halts anything that runs on a machine, and there is no plan for what to do instead.' },
-  { icon: Shuffle, title: 'The order falls apart', text: 'Some jobs wait on others. Moving one by hand breaks the ones that follow it.' },
-  { icon: TrendingDown, title: 'Deadlines slip', text: 'By the time power is back, it can be too late to save the orders due today.' },
+  { icon: TimerOff, title: 'Work stops mid-task', text: 'Machines stop, and there’s no plan B.' },
+  { icon: Shuffle, title: 'The order falls apart', text: 'Move one job and the rest break.' },
+  { icon: TrendingDown, title: 'Deadlines slip', text: 'Today’s orders miss the day.' },
 ];
 
 const steps = [
-  { icon: ListChecks, title: 'List your work', text: 'Add your jobs, how long they take, when they are due and which need power.' },
-  { icon: PlugZap, title: 'Set the order', text: 'Link the jobs that have to wait for others. You decide the order, not the app.' },
-  { icon: CalendarClock, title: 'Replan on a cut', text: 'Report the cut. GridShift moves power jobs after it and fills the gap with the rest.' },
+  { icon: ListChecks, title: 'List your work', text: 'Jobs, times, and which need power.' },
+  { icon: PlugZap, title: 'Set the order', text: 'Drag to link what waits for what.' },
+  { icon: CalendarClock, title: 'Replan on a cut', text: 'Report it. The plan moves itself.' },
 ];
 
 export default function Home() {
   return <div className="gh" id="home">
     <header className="gh-header gh-wrap">
-      <a className="gh-brand" href="#home"><span><Zap size={20} fill="currentColor" aria-hidden="true" /></span>GridShift</a>
+      <a className="gh-brand" href="#home" aria-label="GridShift home"><Logo size={40} /></a>
       <nav aria-label="Page sections"><a href="#problem">The problem</a><a href="#replan">Replanning</a><a href="#how">How it works</a></nav>
       <a className="gh-button gh-button-small" href={PLANNER_HASH}>Open planner</a>
     </header>
@@ -143,7 +144,7 @@ export default function Home() {
       <section className="gh-hero" aria-labelledby="gh-title">
         <motion.div className="gh-wrap gh-hero-copy" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease }}>
           <h1 id="gh-title"><span>The power’s gone.</span> <span>Which orders can I still deliver?</span></h1>
-          <p>GridShift replans a small business’s day around power cuts, so work that needs power waits and everything else keeps moving.</p>
+          <p>GridShift replans your day around power cuts, so nothing sits idle.</p>
           <div className="gh-actions"><a className="gh-button" href={PLANNER_HASH}>Open the planner<ArrowRight size={18} aria-hidden="true" /></a><a className="gh-button gh-button-light" href="#replan">See a replan</a></div>
         </motion.div>
         <ol className="gh-strip" aria-label="Example: one working morning with a power cut">
@@ -154,14 +155,14 @@ export default function Home() {
       </section>
 
       <section className="gh-section gh-wrap" id="problem" aria-labelledby="gh-problem">
-        <Reveal className="gh-heading"><h2 id="gh-problem">Power cuts break a small business’s day.</h2><p>Shops, workshops, tailors, print shops and kitchens plan around machines that need power. When it goes, the plan stops making sense.</p></Reveal>
+        <Reveal className="gh-heading"><h2 id="gh-problem">Power cuts break a small business’s day.</h2><p>Shops, tailors, print shops and kitchens all run on machines.</p></Reveal>
         <ul className="gh-problems">
-          {problems.map((p, i) => <Reveal as="li" key={p.title} delay={i * 0.1} className="gh-problem"><p.icon size={26} aria-hidden="true" /><h3>{p.title}</h3><p>{p.text}</p></Reveal>)}
+          {problems.map((p, i) => <Reveal as="li" key={p.title} delay={i * 0.1} className="gh-problem"><span className="gh-problem-icon"><p.icon size={26} aria-hidden="true" /></span><h3>{p.title}</h3><p>{p.text}</p></Reveal>)}
         </ul>
       </section>
 
       <section className="gh-section gh-wrap" id="replan" aria-labelledby="gh-replan">
-        <Reveal className="gh-heading"><h2 id="gh-replan">One cut, two plans.</h2><p>Switch between the plans to see how a two-hour cut is handled. Power work moves after the cut, and the gap is filled with work that doesn’t need power.</p></Reveal>
+        <Reveal className="gh-heading"><h2 id="gh-replan">One cut, two plans.</h2><p>Flip between them.</p></Reveal>
         <Reveal delay={0.1}><Replan /></Reveal>
       </section>
 
@@ -177,6 +178,6 @@ export default function Home() {
       </section>
     </main>
 
-    <footer className="gh-footer gh-wrap"><p>GridShift</p><p>Planning runs on AWS.</p><a href={PLANNER_HASH}>Open the planner</a></footer>
+    <footer className="gh-footer gh-wrap"><Logo size={30} /><p>Planning runs on AWS.</p><a href={PLANNER_HASH}>Open the planner</a></footer>
   </div>;
 }

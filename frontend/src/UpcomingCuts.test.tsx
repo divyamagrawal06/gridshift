@@ -47,10 +47,8 @@ describe('UpcomingCuts card', () => {
     render(<UpcomingCuts />);
     expect(screen.getByText('Loading announced cuts…')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Announced cuts, North and North-West Delhi, 18 Dec' })).toBeInTheDocument();
-    expect(screen.getByText('Latest notice')).toBeInTheDocument();
-    expect(screen.getByText('Last updated 17 Dec, 9:40 AM.')).toBeInTheDocument();
+    expect(screen.getByText('Updated 17 Dec, 9:40 AM')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Tata Power-DDL/ })).toHaveAttribute('href', 'https://example.com/notice');
-    expect(screen.getByText(/Not a forecast, and not all of Delhi/)).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Largest announced cuts' })).getAllByRole('listitem')[0]).toHaveTextContent('Part of Sec-20 Rohini12–2 PM · Mangolpuri1,400 consumers');
   });
 
@@ -77,8 +75,7 @@ describe('UpcomingCuts card', () => {
       const fetched = '2026-12-16T22:46:00+05:30';
       serve(reply([day(status, '2026-12-18', fetched)], status, fetched));
       const { unmount } = render(<UpcomingCuts />);
-      expect(await screen.findByText('Saved copy')).toBeInTheDocument();
-      expect(screen.getByText('Saved copy from 16 Dec, 10:46 PM. Later changes may be missing.')).toBeInTheDocument();
+      expect(await screen.findByText('Saved copy from 16 Dec, 10:46 PM')).toBeInTheDocument();
       unmount();
     }
   });
@@ -86,12 +83,12 @@ describe('UpcomingCuts card', () => {
   it('uses the copy on this device when offline, without ended cuts', async () => {
     serve(reply([day()]));
     const first = render(<UpcomingCuts />);
-    await screen.findByText('Latest notice');
+    await screen.findByText(/^Updated /);
     first.unmount();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
     vi.setSystemTime(new Date('2026-12-18T12:30:00+05:30'));
     render(<UpcomingCuts />);
-    expect(await screen.findByText(/GridShift could not be reached\. Saved copy from 17 Dec, 9:40 AM/)).toBeInTheDocument();
+    expect(await screen.findByText('Offline · Saved copy from 17 Dec, 9:40 AM')).toBeInTheDocument();
     expect(screen.queryByText(/Ramghat/)).not.toBeInTheDocument();
     expect(screen.getByText('Part of Sec-20 Rohini', { selector: 'b' })).toBeInTheDocument();
   });
@@ -99,25 +96,25 @@ describe('UpcomingCuts card', () => {
   it('explains when nothing could be loaded', async () => {
     serve({}, false);
     render(<UpcomingCuts />);
-    expect(await screen.findByText(/could not be loaded.*does not mean that no cuts are planned/)).toBeInTheDocument();
+    expect(await screen.findByText('Announced cuts could not be loaded.')).toBeInTheDocument();
   });
 
   it('separates "none announced" from "this copy has run out"', async () => {
     serve(reply([]));
     const { unmount } = render(<UpcomingCuts />);
-    expect(await screen.findByText(/No upcoming cuts are listed in the latest notice/)).toBeInTheDocument();
+    expect(await screen.findByText('No upcoming cuts announced.')).toBeInTheDocument();
     unmount();
     serve(reply([], 'bundled', '2026-12-16T22:46:00+05:30'));
     render(<UpcomingCuts />);
-    expect(await screen.findByText(/No upcoming cuts are in this saved copy/)).toBeInTheDocument();
+    expect(await screen.findByText('No upcoming cuts in this saved copy.')).toBeInTheDocument();
   });
 
   it('switches between days, each with its own age', async () => {
     serve(reply([day('saved', '2026-12-18', '2026-12-16T22:46:00+05:30'), day('live', '2026-12-19')]));
     render(<UpcomingCuts />);
-    expect(await screen.findByText('Saved copy')).toBeInTheDocument();
+    expect(await screen.findByText(/^Saved copy from /)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '19 Dec' }));
     expect(screen.getByRole('heading', { name: /19 Dec$/ })).toBeInTheDocument();
-    expect(screen.getByText('Latest notice')).toBeInTheDocument();
+    expect(screen.getByText(/^Updated /)).toBeInTheDocument();
   });
 });

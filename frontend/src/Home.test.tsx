@@ -26,7 +26,7 @@ describe('Home page', () => {
     expect(await screen.findByRole('heading', { name: 'Plan around the power you have.' })).toBeInTheDocument();
     expect((await screen.findAllByText('Ice the wedding cake')).length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('link', { name: 'Home' }));
+    fireEvent.click(screen.getAllByRole('link', { name: /go to the home page/i })[0]);
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Which orders can I still deliver?'));
   });
 

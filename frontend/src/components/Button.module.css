@@ -1,4 +1,4 @@
-/* Pill buttons, as on the home page: ink-filled for the main action, white with a soft border otherwise. */
+/* Pill buttons with no outlines: ink-filled for the main action, a soft grey fill otherwise. */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   border: 1px solid transparent; border-radius: var(--r-pill);
@@ -15,8 +15,8 @@
 
 .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
-.secondary { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
-.secondary:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
+.secondary { background: var(--mist); color: var(--ink); }
+.secondary:hover:not(:disabled) { background: #eaece6; color: var(--ink); }
 .ghost { background: transparent; color: var(--ink-2); }
 .ghost:hover:not(:disabled) { background: var(--mist); color: var(--ink); }
 
