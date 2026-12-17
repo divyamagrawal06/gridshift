@@ -115,11 +115,15 @@
 .live-empty p { margin-top: var(--s-3); font-size: clamp(17px, calc(1.4 * var(--u)), 26px); color: var(--ink-2); }
 .live-error { margin: 0; color: var(--danger); font-size: var(--fs-small); font-weight: 600; }
 
+/* Only as tall as their text, so two highlights side by side stay apart. */
+.live-orders.safe, .live-generator { align-self: start; }
+
 /* A change glows marigold for a moment, so the audience sees what the call just did. */
-@keyframes live-changed { 0%, 35% { background-color: var(--marigold-soft); box-shadow: 0 0 0 10px var(--marigold-soft); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes live-changed { 0%, 35% { background-color: var(--marigold-soft); box-shadow: 0 0 0 8px var(--marigold-soft); } 100% { box-shadow: 0 0 0 8px transparent; } }
 @keyframes live-changed-ring { 0%, 35% { box-shadow: 0 0 0 5px var(--marigold); } 100% { box-shadow: 0 0 0 5px transparent; } }
 .live-changed { border-radius: var(--r-sm); animation: live-changed 2.6s ease-out; }
-.live-last.live-changed { border-radius: var(--r-pill); }
+@keyframes live-changed-fill { 0%, 35% { background-color: var(--marigold-soft); } }
+.live-last.live-changed { border-radius: var(--r-pill); animation-name: live-changed-fill; }
 .live-power.live-changed, .live-orders.risk.live-changed { border-radius: var(--r-lg); animation-name: live-changed-ring; }
 @media (prefers-reduced-motion: reduce) { .live-changed { animation: none; } }
 
