@@ -94,9 +94,25 @@ def _bot_command(user_id: str, text: str) -> dict:
     return {"text": reply}
 
 
-# Plain-language layer on top of the bot: menu, everyday phrases, guided questions, readable times.
+# Plain-language, bilingual layer on top of the bot. Each person's language choice is kept in a file.
+PREFS = STORE.with_name("prefs.json")
+
+
+def _load_prefs() -> dict:
+    try:
+        return json.loads(PREFS.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def _save_prefs(prefs: dict) -> None:
+    PREFS.parent.mkdir(parents=True, exist_ok=True)
+    PREFS.write_text(json.dumps(prefs, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
 _friendly = Friendly(bot_for=lambda user: (lambda command: _bot_command(user, command)),
-                     workspace_for=lambda user: _workspace("whatsapp", user), state={})
+                     workspace_for=lambda user: _workspace("whatsapp", user), state={},
+                     prefs=_load_prefs(), save_prefs=_save_prefs)
 
 
 def reply_for(user_id: str, text: str) -> list[dict]:
@@ -105,7 +121,7 @@ def reply_for(user_id: str, text: str) -> list[dict]:
         try:
             return _friendly.handle(user_id, text)
         except Exception:
-            return [{"text": "Something went wrong there. Send menu to start again."}]
+            return [{"text": "Something went wrong there. Send menu to start again. / कुछ गड़बड़ हो गई, दोबारा शुरू करने के लिए मेनू लिखें।"}]
 
 
 class Handler(BaseHTTPRequestHandler):
