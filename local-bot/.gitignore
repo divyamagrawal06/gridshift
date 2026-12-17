@@ -1,0 +1,5 @@
+# Linked-device session (it is a login to the WhatsApp account) and local workspaces: never commit.
+auth/
+data/
+node_modules/
+qr.png
