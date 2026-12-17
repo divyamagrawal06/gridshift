@@ -1,6 +1,8 @@
 .scroller { overflow-x: auto; }
-.gantt { --label-w: 250px; --row-h: 60px; position: relative; min-width: 720px; }
-.axisRow, .railRow, .grid, .row { display: grid; grid-template-columns: var(--label-w) 1fr; }
+.gantt { --label-w: 260px; --row-h: 72px; position: relative; width: max-content; min-width: 100%; }
+.axisRow, .railRow, .grid, .row { display: grid; grid-template-columns: var(--label-w) minmax(var(--track-w), 1fr); }
+/* The task names stay in view while the hours scroll sideways. */
+.label, .railLabel, .axisRow > span:first-child { position: sticky; left: 0; z-index: 4; background: var(--surface); }
 
 .axis { position: relative; height: 26px; }
 .axis span {
@@ -12,8 +14,8 @@
 
 /* Power rail: cuts as labelled dark blocks above the grid. */
 .railRow { align-items: center; margin-bottom: var(--s-2); }
-.railLabel { font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); }
-.rail { position: relative; height: 34px; border-radius: var(--r-md); background: var(--mist); box-shadow: inset 0 0 0 1px var(--line); }
+.railLabel { align-self: stretch; display: flex; align-items: center; font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); }
+.rail { position: relative; height: 38px; border-radius: var(--r-md); background: var(--mist); }
 .railEmpty { position: absolute; inset: 0; display: flex; align-items: center; padding-left: var(--s-3); font-size: var(--fs-small); color: var(--ink-3); }
 .railBand {
   position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
@@ -35,10 +37,9 @@
 .now b { position: absolute; top: -2px; left: 4px; padding: 2px 8px; border-radius: var(--r-pill); background: var(--ember); color: var(--on-night); font-size: var(--fs-micro); font-weight: 600; }
 
 .rows { position: relative; margin: 0; padding: 0; list-style: none; }
-.row { min-height: var(--row-h); border-top: 1px solid var(--line); }
-.row:last-child { border-bottom: 1px solid var(--line); }
+.row { min-height: var(--row-h); border-top: 1px solid rgb(19 32 28 / .06); }
 .label { display: flex; align-items: center; gap: var(--s-3); padding-right: var(--s-4); min-width: 0; }
-.labelIcon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); }
+.labelIcon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--mist); color: var(--ink-3); }
 .labelIcon[data-power='true'] { background: var(--marigold); }
 .labelText { display: grid; min-width: 0; line-height: 1.3; }
 .labelText b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -49,14 +50,45 @@
 .track { position: relative; }
 .bar {
   position: absolute; top: 12px; bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 8px; padding: 0 var(--s-2); overflow: hidden;
-  border: 2px solid var(--ink); border-radius: 10px; background: var(--surface); color: var(--ink); z-index: 2;
+  border: 0; border-radius: 12px; background: #dfe5e1; color: var(--ink); z-index: 2;
   font-size: var(--fs-small); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.bar[data-power='true'] { background: var(--marigold); color: var(--on-marigold); }
-.bar[data-preview='true'] { border-style: dashed; border-color: var(--ink-3); }
+.bar[data-power='true'] { background: var(--marigold); color: var(--on-marigold); box-shadow: 0 6px 14px -8px rgb(238 106 12 / .7); }
+.bar[data-preview='true'] { background: transparent; box-shadow: inset 0 0 0 2px var(--line-strong); }
 .bar span { overflow: hidden; text-overflow: ellipsis; }
+.bar .stacked { display: grid; line-height: 1.15; text-align: center; font-size: var(--fs-micro); }
 .outside { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; z-index: 2; font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chip { position: absolute; top: 50%; left: 8px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-small); font-weight: 600; color: var(--success); }
 .chip[data-bad] { color: var(--danger); }
 
-@media (max-width: 1100px) { .gantt { --label-w: 230px; } }
+@media (max-width: 1100px) { .gantt { --label-w: 220px; } }
+.scroller { padding-bottom: var(--s-2); scrollbar-color: var(--line-strong) transparent; }
+
+/* The hours and the power rail stick to the top of the page while you scroll down the rows;
+   they sit outside the sideways scroller and follow its scroll position. */
+.timeline { position: relative; }
+.headWrap { position: sticky; top: 0; z-index: 6; overflow: hidden; background: var(--paper); box-shadow: 0 8px 12px -12px rgb(19 32 28 / .25); }
+.head { padding: var(--s-2) 0; }
+.scroller { overflow-x: auto; overflow-y: hidden; }
+@media (max-width: 767px) { .headWrap { top: 60px; } }
+.head .label, .head .railLabel, .head .axisRow > span:first-child { background: var(--paper); }
+.railRow { margin-bottom: 0; }
+
+/* A possible cut can be marked certain right on the rail. */
+.confirmCut { display: flex; align-items: center; justify-content: center; gap: var(--s-3); width: 100%; height: 100%; padding: 0 var(--s-2); border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.confirmCut b { padding: 2px 10px; border-radius: var(--r-pill); background: var(--night); color: var(--on-night); font-size: var(--fs-micro); font-weight: 600; }
+.confirmCut:hover b { background: var(--ember); }
+
+/* A power task left inside a possible cut gets a warning edge, not the calm marigold. */
+.bar[data-risky='true'] { background: repeating-linear-gradient(135deg, var(--marigold) 0 10px, #ffc552 10px 20px); box-shadow: inset 0 0 0 2px var(--danger), 0 6px 14px -8px rgb(238 106 12 / .7); }
+.labelText[data-risky='true'] small { color: var(--danger); font-weight: 600; white-space: normal; line-height: 1.25; }
+/* Long cuts: start the label at the band's left edge so it is in view without scrolling. */
+.railBand { justify-content: flex-start; padding-left: var(--s-3); }
+.confirmCut { justify-content: flex-start; padding: 0; }
+/* Status lines wrap to a second line rather than being cut off. */
+.labelText small { white-space: normal; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dayStart { display: flex; align-items: center; font-size: var(--fs-small); font-weight: 600; color: var(--ember); }
+.axisBottom { margin-top: var(--s-2); }
+.axisBottom > span:first-child { background: var(--paper); }
+/* Hours outside the working day: shown, but dimmed. */
+.offHours { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgb(19 32 28 / .035) 0 8px, transparent 8px 16px); }

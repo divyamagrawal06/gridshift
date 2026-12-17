@@ -57,8 +57,8 @@ export default function BackupCard({ workflow, plan, onPlan, onAddOutage }: { wo
   };
 
   return <section className="panel backup-card" aria-label="Backup power">
-    <div className="panel-header"><div><span className="section-kicker">BACKUP POWER</span><h2>What is the shortest run that saves your deadlines?</h2></div><BatteryCharging size={19} /></div>
-    {!hasCut ? <div className="backup-empty"><span>Add a power cut first. GridShift will then check whether backup power is worth running.</span><button className="button secondary" type="button" onClick={onAddOutage}><Plus size={15} />Add power cut</button></div> : <>
+    <div className="panel-header"><div><h2>Backup power</h2></div><BatteryCharging size={22} /></div>
+    {!hasCut ? <div className="backup-empty"><span>Add a power cut to see if a generator is worth running.</span><button className="button secondary" type="button" onClick={onAddOutage}><Plus size={15} />Add power cut</button></div> : <>
       <form className="backup-form" onSubmit={submit}>
         <label className="form-field">Source<input value={source.label} onChange={e => change('label', e.target.value)} maxLength={40} pattern=".*\S.*" required /></label>
         <label className="form-field">Cost per hour (₹)<input type="number" inputMode="decimal" min="0" max="100000" step="any" value={source.cost} onChange={e => change('cost', e.target.value)} placeholder="Your fuel cost" required /></label>
@@ -66,7 +66,7 @@ export default function BackupCard({ workflow, plan, onPlan, onAddOutage }: { wo
         <button className="button primary" type="submit" disabled={loading}><BatteryCharging size={16} />{loading ? 'Working it out…' : 'Find shortest run'}</button>
       </form>
       <div aria-live="polite">
-        {loading && <p className="backup-note">Checking which work the cut puts at risk. This can take a few seconds.</p>}
+        {loading && <p className="backup-note">Working it out…</p>}
         {error && <p className="backup-note backup-error" role="alert">{error}</p>}
         {plan && <BackupAnswer plan={plan} workflow={workflow} />}
       </div>
@@ -100,6 +100,6 @@ function BackupAnswer({ plan, workflow }: { plan: BackupPlan; workflow: Workflow
       {full && <div className="backup-compare"><b>{rupees(full.cost_inr)}</b><span>{full.limited_by_max_runtime ? `if run to its ${minutesLabel(full.runtime_minutes)} limit` : `if run for the whole cut, ${minutesLabel(full.runtime_minutes)}`}</span></div>}
     </div>
     {atRisk}
-    <p className="backup-note"><Info size={13} />{plan.proven_optimal ? 'Shortest run that saves this much work, in 15-minute steps. The timeline below shows the plan with backup.' : 'The search hit its time limit, so a shorter or better run may exist. The timeline below shows the plan with backup.'}</p>
+    <p className="backup-note"><Info size={13} />{plan.proven_optimal ? 'Shortest run that saves this much work. Shown on the plan above.' : 'The search hit its time limit, so a shorter run may exist.'}</p>
   </div>;
 }

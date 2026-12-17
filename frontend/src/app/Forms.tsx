@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Zap, Check, Plus } from 'lucide-react';
+import { Zap, Check, Plus, Clock } from 'lucide-react';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/Button';
 import { checkpointFor } from '../workflow';
@@ -42,7 +42,7 @@ export function OutageForm({ open, horizonStart, onClose, onSave }: { open: bool
   const [date, setDate] = useState(istDate);
   const [from, setFrom] = useState('10:00');
   const [to, setTo] = useState('11:00');
-  const [status, setStatus] = useState<'planned' | 'confirmed'>('planned');
+  const [status, setStatus] = useState<'planned' | 'confirmed'>('confirmed');
   const [scope, setScope] = useState('Local supply');
   return <Modal open={open} onClose={onClose} title="Add an outage window" description="Times are India Standard Time.">
     <form className={styles.form} onSubmit={e => {
@@ -53,8 +53,8 @@ export function OutageForm({ open, horizonStart, onClose, onSave }: { open: bool
     }}>
       <fieldset className={styles.choice}>
         <legend>What do you know about it?</legend>
-        <label data-checked={status === 'confirmed'}><input type="radio" name="status" checked={status === 'confirmed'} onChange={() => setStatus('confirmed')} /><b>Confirmed</b><span>Power tasks will not be placed in it.</span></label>
-        <label data-checked={status === 'planned'}><input type="radio" name="status" checked={status === 'planned'} onChange={() => setStatus('planned')} /><b>Planned or announced</b><span>Power tasks are nudged away, not blocked.</span></label>
+        <label data-checked={status === 'confirmed'}><input type="radio" name="status" checked={status === 'confirmed'} onChange={() => setStatus('confirmed')} /><b>Power will be off</b><span>No power work is planned in it.</span></label>
+        <label data-checked={status === 'planned'}><input type="radio" name="status" checked={status === 'planned'} onChange={() => setStatus('planned')} /><b>It might go off</b><span>Power work avoids it, unless a deadline needs it.</span></label>
       </fieldset>
       <label className={styles.field}><span>Date</span><input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
       <div className={styles.row}>
@@ -63,6 +63,26 @@ export function OutageForm({ open, horizonStart, onClose, onSave }: { open: bool
       </div>
       <label className={styles.field}><span>Area or connection</span><input value={scope} onChange={e => setScope(e.target.value)} placeholder="e.g. Ward 12, home connection" /></label>
       <div className={styles.actions}><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" icon={<Check size={16} aria-hidden />}>Save window</Button></div>
+    </form>
+  </Modal>;
+}
+
+/** When the working day starts and how long it runs. Times are India Standard Time. */
+export function DayForm({ open, horizonStart, hours, onClose, onSave }: { open: boolean; horizonStart: string; hours: number; onClose: () => void; onSave: (start: string, hours: number) => void }) {
+  const ist = new Date(new Date(horizonStart).getTime() + 330 * 60_000).toISOString();
+  const [date, setDate] = useState(ist.slice(0, 10));
+  const [from, setFrom] = useState(ist.slice(11, 16));
+  const [length, setLength] = useState(hours);
+  const end = new Date(new Date(`${date}T${from}:00+05:30`).getTime() + length * 3600_000 + 330 * 60_000).toISOString().slice(11, 16);
+  return <Modal open={open} onClose={onClose} title="Your working day" description="GridShift plans tasks between these times.">
+    <form className={styles.form} onSubmit={e => { e.preventDefault(); onSave(new Date(`${date}T${from}:00+05:30`).toISOString().replace('.000Z', 'Z'), length); }}>
+      <label className={styles.field}><span>Date</span><input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
+      <div className={styles.row}>
+        <label className={styles.field}><span>Starts at</span><input type="time" step="900" value={from} onChange={e => setFrom(e.target.value)} required /></label>
+        <label className={styles.field}><span>Hours</span><select value={length} onChange={e => setLength(Number(e.target.value))}>{Array.from({ length: 21 }, (_, i) => i + 4).map(h => <option key={h} value={h}>{h} hours</option>)}</select></label>
+      </div>
+      <p className={styles.dayEnd}><Clock size={16} aria-hidden /> Ends at {end}</p>
+      <div className={styles.actions}><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" icon={<Check size={16} aria-hidden />}>Save and replan</Button></div>
     </form>
   </Modal>;
 }

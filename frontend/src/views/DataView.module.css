@@ -1,20 +1,32 @@
 .kinds { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); margin: calc(-1 * var(--s-3)) 0 var(--s-6); }
 .kinds li { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-small); color: var(--ink-2); }
 
-.discoms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--line); }
-.discoms > div { display: grid; gap: 2px; padding: var(--s-4) var(--s-4) 0 0; }
-.discoms > div + div { padding-left: var(--s-4); border-left: 1px solid var(--line); }
+.discoms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6); margin: 0; }
+.discoms > div { display: grid; gap: 2px; }
 .discoms dt { font-size: var(--fs-small); color: var(--ink-2); font-weight: 600; }
 .discoms dd { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--fs-number); letter-spacing: -0.02em; line-height: 1.1; }
 .discoms dd.note { font-family: var(--font); font-size: var(--fs-micro); font-weight: 400; color: var(--ink-3); letter-spacing: 0; line-height: 1.4; }
 .chartBlock { display: grid; gap: var(--s-3); margin-top: var(--s-2); }
 .chartBlock h3 { font-size: var(--fs-small); }
-.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); font-size: var(--fs-small); color: var(--ink-3); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-small); color: var(--ink-3); }
 .foot a { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 .importActions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 
+/* Import: one big, soft drop target instead of a sentence and two buttons. */
+.drop {
+  display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-9) var(--s-6); border-radius: var(--r-xl);
+  background: var(--mist); text-align: center; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.drop:hover, .drop[data-over='true'] { background: var(--marigold-soft); }
+.drop[data-over='true'] { transform: scale(1.01); }
+.drop:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.dropIcon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #fff; color: var(--ember); box-shadow: 0 8px 20px -12px rgb(11 46 41 / .4); }
+.drop b { font-size: 1.125rem; font-weight: 600; }
+.drop small { color: var(--ink-3); font-size: var(--fs-small); }
+.cols { display: flex; gap: 6px; }
+.cols span { padding: 3px 10px; border-radius: var(--r-pill); background: #fff; font-size: var(--fs-micro); font-weight: 600; color: var(--ink-2); }
+.or { display: flex; justify-content: center; }
+
 @media (max-width: 767px) {
   .discoms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .discoms > div:nth-child(3) { padding-left: 0; border-left: 0; }
-  .discoms > div:nth-child(n + 3) { border-top: 1px solid var(--line); margin-top: var(--s-3); }
 }
