@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LayoutGroup, motion } from 'motion/react';
 import { Zap, Check, TriangleAlert } from 'lucide-react';
 import type { Schedule, Workflow } from '../../types';
@@ -46,6 +46,8 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
   const now = nowPosition(workflow, useNow());
   const backupBand = backup ? { left: pct(workflow, new Date(backup.start).getTime()), right: pct(workflow, new Date(backup.end).getTime()) } : null;
 
+  const headRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const trackPx = workflow.horizon_hours * HOUR_PX;
   /** A power task the solver left inside a possible (planned) cut, because its deadline left no other room. */
   const risky = (row: TimelineRow) => row.state === 'scheduled' && row.task.requires_electricity
@@ -56,11 +58,14 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
   /** Too narrow for one line: try the range on two lines ("8:00 –" over "8:30 am"). */
   const stacks = (row: TimelineRow) => row.state === 'scheduled' && Math.max(...barText(row).split(' – ').map(part => part.length + 2)) * 7.4 <= (row.width / 100) * trackPx - 22;
 
-  return <div className={styles.scroller}>
-    <div className={styles.gantt} style={{ '--track-w': `${trackPx}px` } as React.CSSProperties}>
+  const ganttStyle = { '--track-w': `${trackPx}px` } as React.CSSProperties;
+  // The hours and power rail sit outside the sideways-scrolling body, so they can stick to the top of the page; their sideways scroll follows the body's.
+  return <div className={styles.timeline}>
+    <div className={styles.headWrap} ref={headRef}><div className={styles.gantt} style={ganttStyle}>
+
       <div className={styles.head}>
       <div className={styles.axisRow} aria-hidden>
-        <span />
+        <span className={styles.dayStart}>Day starts {timeLabel(workflow.horizon_start)}</span>
         <div className={styles.axis}>{ticks.map(t => <span key={t.at} data-edge={t.left < 2 ? 'start' : t.left > 98 ? 'end' : undefined} style={{ left: `${t.left}%` }}>{hourLabel(t.at)}</span>)}</div>
       </div>
 
@@ -83,6 +88,9 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
         </div>
       </div>
       </div>
+    </div></div>
+    <div className={styles.scroller} ref={bodyRef} onScroll={e => { if (headRef.current) headRef.current.scrollLeft = e.currentTarget.scrollLeft; }}>
+    <div className={styles.gantt} style={ganttStyle}>
 
       <div className={styles.body}>
         <div className={styles.grid} aria-hidden>
@@ -116,6 +124,7 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
           </ol>
         </LayoutGroup>
       </div>
+    </div>
     </div>
   </div>;
 }
