@@ -1,0 +1,15 @@
+{
+  "name": "gridshift-local-bot",
+  "private": true,
+  "type": "module",
+  "description": "Local WhatsApp bridge for the GridShift bot (regular account, unofficial).",
+  "scripts": {
+    "bridge": "node bridge.mjs"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.2.3",
+    "pino": "9.7.0",
+    "qrcode": "1.5.4",
+    "qrcode-terminal": "0.12.0"
+  }
+}
