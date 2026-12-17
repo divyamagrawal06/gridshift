@@ -2,7 +2,7 @@
 
 ![How GridShift runs on AWS: the web app, phone agent and chat apps reach one Lambda through API Gateway, with DynamoDB, S3, SQS and EventBridge around it](architecture.png)
 
-Also available as [SVG](architecture.svg). It shows the stack in `template.yaml`; optional parts need their settings before they do anything. Follow a number:
+It is also a page on the site, at `/architecture`, drawn from [this SVG](../frontend/src/assets/architecture.svg). It shows the stack in `template.yaml`; optional parts need their settings before they do anything. Follow a number:
 
 1. **Web app.** Amplify serves the React app. It calls `/api/*`, and the Lambda solves the plan. `/api/optimize` returns a saved plan from DynamoDB when the same request was solved in the last 12 hours.
 2. **Phone call.** The voice agent calls `/api/voice/*`. The Lambda loads the shop's day from DynamoDB, replans and saves it. The Live call page reads the same saved day.

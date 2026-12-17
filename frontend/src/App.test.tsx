@@ -28,3 +28,10 @@ describe('App startup', () => {
     expect(store.current?.workflow.tasks.map(t => t.id)).toEqual(['mine']);
   });
 });
+
+describe('Architecture page', () => {
+  it('shows the AWS diagram at /architecture', () => {
+    render(<MemoryRouter initialEntries={['/architecture']}><AppRoutes /></MemoryRouter>);
+    expect(screen.getByRole('img', { name: /How GridShift runs on AWS/ }).getAttribute('src')).toContain('architecture');
+  });
+});

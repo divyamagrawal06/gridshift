@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { MotionConfig } from 'motion/react';
+import Architecture from './Architecture';
 import Home from './Home';
 
 // If the planner chunk fails to load (an open tab holding an old build or an outdated dev bundle),
@@ -27,6 +28,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeRoute />} />
       <Route path="/app/*" element={<Suspense fallback={<Loading />}><AppSection /></Suspense>} />
+      <Route path="/architecture" element={<Architecture />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   </MotionConfig>;
