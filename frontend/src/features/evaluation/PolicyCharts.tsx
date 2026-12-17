@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
+import { CalendarX, Hourglass, RotateCcw } from 'lucide-react';
 import type { Evaluation } from '../../types';
 import styles from './PolicyCharts.module.css';
 
 type Row = Evaluation['policies'][number];
-type Metric = { key: 'lost_work_minutes' | 'idle_minutes' | 'deadline_violations'; title: string; unit: string; note: string };
+type Metric = { key: 'lost_work_minutes' | 'idle_minutes' | 'deadline_violations'; title: string; unit: string; note: string; icon: typeof RotateCcw };
 
 export const METRICS: Metric[] = [
-  { key: 'lost_work_minutes', title: 'Work lost to cuts', unit: 'min', note: 'Uncheckpointed minutes that had to be redone' },
-  { key: 'idle_minutes', title: 'Time waiting for power', unit: 'min', note: 'Minutes a power task sat waiting for supply' },
-  { key: 'deadline_violations', title: 'Missed deadlines', unit: '', note: 'Tasks finished late or not at all' },
+  { key: 'lost_work_minutes', title: 'Work lost to cuts', unit: 'min', note: 'Uncheckpointed minutes that had to be redone', icon: RotateCcw },
+  { key: 'idle_minutes', title: 'Time waiting for power', unit: 'min', note: 'Minutes a power task sat waiting for supply', icon: Hourglass },
+  { key: 'deadline_violations', title: 'Missed deadlines', unit: '', note: 'Tasks finished late or not at all', icon: CalendarX },
 ];
 const GRIDSHIFT = 'GridShift CP-SAT';
 const short = (policy: string) => policy === GRIDSHIFT ? 'GridShift' : policy;
@@ -33,7 +34,7 @@ function MetricChart({ metric, rows }: { metric: Metric; rows: Row[] }) {
   // When every policy scores the same, the number is the chart: four equal (or empty) bars say nothing more.
   const same = rows.every(r => r[metric.key] === rows[0][metric.key]);
   return <figure className={styles.chart}>
-    <figcaption><b>{metric.title}</b><span>{metric.note}. Lower is better.</span></figcaption>
+    <figcaption title={`${metric.note}. Lower is better.`}><span className={styles.icon} aria-hidden><metric.icon size={18} /></span><b>{metric.title}</b><span className={styles.lower}>lower is better</span></figcaption>
     {same ? <p className={styles.same}>Every policy: {value(rows[0])}.</p> : <ul className={styles.bars} aria-label={metric.title}>
       {rows.map(r => <li key={r.policy} className={styles.bar} data-us={r.policy === GRIDSHIFT} data-hover={hover === r.policy}
         onMouseEnter={() => setHover(r.policy)} onMouseLeave={() => setHover(null)}

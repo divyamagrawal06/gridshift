@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { ArrowRight, Info } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { BANDS, band, count, currentDays, dayLabel, heatmap, hourLabel, hourRange, isCurrent, loadUpcomingCuts, readable, stampLabel, timeRange } from './cuts';
 import type { Cell, CutDay, Loaded } from './cuts';
 import './upcoming-cuts.css';
@@ -23,7 +23,7 @@ export default function UpcomingCuts() {
   if (!loaded) return <Frame title="Announced cuts, North and North-West Delhi"><p className="cuts-empty" role="status">Loading announced cuts…</p></Frame>;
   const { data, offline } = loaded;
   if (!data) return <Frame title="Announced cuts, North and North-West Delhi" chip="Not available">
-    <p className="cuts-empty" role="status">Announced cuts could not be loaded. Check your connection and open this page again. This does not mean that no cuts are planned.</p>
+    <p className="cuts-empty" role="status">Announced cuts could not be loaded.</p>
   </Frame>;
 
   const now = Date.now();
@@ -32,17 +32,16 @@ export default function UpcomingCuts() {
   const fetchedAt = day?.fetched_at ?? data.fetched_at;
   const current = !offline && isCurrent(day?.status ?? data.status, fetchedAt, now);
   return <Frame title={`Announced cuts, ${data.source.coverage}${day ? `, ${dayLabel(day.date)}` : ''}`} chip={current ? 'Latest notice' : 'Saved copy'} current={current}
-    footer={<><span>{current ? `Last updated ${stampLabel(fetchedAt)}.` : `${offline ? 'GridShift could not be reached. ' : ''}Saved copy from ${stampLabel(fetchedAt)}. Later changes may be missing.`}</span>
+    footer={<><span>{current ? `Updated ${stampLabel(fetchedAt)}` : `${offline ? 'Offline · ' : ''}Saved copy from ${stampLabel(fetchedAt)}`}</span>
       <a href={data.source.url} target="_blank" rel="noreferrer">Source: {data.source.name} <ArrowRight size={14} /></a></>}>
     {days.length > 1 && <div className="cuts-days" role="group" aria-label="Day">{days.map(item => <button key={item.date} type="button" aria-pressed={item.date === day.date} onClick={() => setDate(item.date)}>{dayLabel(item.date)}</button>)}</div>}
-    {day ? <Day key={day.date} day={day} /> : <p className="cuts-empty" role="status">{current ? 'No upcoming cuts are listed in the latest notice. Unplanned cuts can still happen.' : 'No upcoming cuts are in this saved copy. Check the source for newer notices.'}</p>}
+    {day ? <Day key={day.date} day={day} /> : <p className="cuts-empty" role="status">{current ? 'No upcoming cuts announced.' : 'No upcoming cuts in this saved copy.'}</p>}
   </Frame>;
 }
 
-function Frame({ title, chip, current = false, footer, children }: { title: string; chip?: string; current?: boolean; footer?: ReactNode; children: ReactNode }) {
+function Frame({ title, footer, children }: { title: string; chip?: string; current?: boolean; footer?: ReactNode; children: ReactNode }) {
   return <section className="panel source-panel cuts-card" aria-labelledby="cuts-heading">
-    <div className="panel-header"><div><span className="section-kicker">PLANNED MAINTENANCE</span><h2 id="cuts-heading">{title}</h2></div>{chip && <span className={`status-chip ${current ? 'clear' : 'unknown'}`}><span />{chip}</span>}</div>
-    <p className="cuts-intro">Maintenance cuts announced by Tata Power-DDL, one of Delhi’s electricity companies. Not a forecast, and not all of Delhi.</p>
+    <div className="panel-header"><div><span className="section-kicker">PLANNED MAINTENANCE</span><h2 id="cuts-heading">{title}</h2></div></div>
     {children}
     {footer && <div className="cuts-footer">{footer}</div>}
   </section>;
@@ -84,7 +83,6 @@ function Day({ day }: { day: CutDay }) {
         <b>{cellValue(selected)}</b><span>{readable(selected.district)}, {hourRange(selected.hour)}</span>
         <ul>{selected.cuts.map(cut => <li key={`${cut.area}${cut.start}`}><span>{readable(cut.area)}</span><span>{timeRange(cut)}</span><span>{count(cut.consumers)}</span></li>)}</ul>
       </div>
-      <p className="cuts-note"><Info size={13} />Point to, tap or use arrow keys on a square for details. A square adds up every cut in that hour, so some consumers may be counted more than once.</p>
     </div>
     <div className="cuts-list">
       <h3>{showAll ? `All ${day.cuts.length} cuts` : 'Largest cuts'}</h3>

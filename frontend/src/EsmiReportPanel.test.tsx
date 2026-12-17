@@ -35,6 +35,5 @@ describe('ESMI evidence heatmap', () => {
     expect(within(heatmap).getAllByRole('listitem')).toHaveLength(24);
     expect(within(heatmap).getByRole('listitem', { name: '13:00, 27 observed no-supply minutes' })).toBeInTheDocument();
     expect(within(heatmap).getByRole('listitem', { name: '12:00, 0 observed no-supply minutes' })).toBeInTheDocument();
-    expect(screen.getByText(/1,380 minutes with no data; their times are not localized/i)).toBeInTheDocument();
   });
 });

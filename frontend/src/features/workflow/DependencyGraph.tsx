@@ -109,6 +109,6 @@ export function DependencyGraph({ tasks, onChange }: { tasks: Task[]; onChange: 
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
     </div>
-    <p className={styles.hint}>Drag from the dot on the right of a task to the task that has to wait for it. Use the × on an arrow to remove it.</p>
+    <p className={styles.hint}>Drag a dot ● to the task that waits. Tap × to unlink.</p>
   </div>;
 }

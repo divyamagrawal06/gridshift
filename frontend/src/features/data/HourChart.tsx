@@ -16,7 +16,7 @@ export function HourChart({ index, label = 'Past outage reports by start hour, r
       </div>)}
     </div>
     <div className={styles.axis} aria-hidden>{index.map((_, hour) => <small key={hour}>{hour % 6 === 0 ? hour12(hour) : ''}</small>)}</div>
-    {index.some(Boolean) && <figcaption className={styles.caption}>Most reports started around {hour12(peak)}. Bars are relative to that hour (100).</figcaption>}
+    {index.some(Boolean) && <figcaption className={styles.caption}>Busiest hour: {hour12(peak)}</figcaption>}
     <details className={styles.tableView}>
       <summary>View as table</summary>
       <table aria-label={label}>
