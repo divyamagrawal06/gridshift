@@ -56,10 +56,12 @@ async function start() {
       try {
         await sock.readMessages([msg.key]);
         await sock.sendPresenceUpdate('composing', jid);
-        const reply = await askRunner(jid.split('@')[0], text);
-        await sleep(800 + Math.random() * 1200); // a human-like pause between messages
-        if (reply.image) await sock.sendMessage(jid, { image: Buffer.from(reply.image, 'base64'), caption: reply.caption?.slice(0, 1000) });
-        else await sock.sendMessage(jid, { text: reply.text ?? 'Sorry, no reply.' });
+        const { messages: replies = [] } = await askRunner(jid.split('@')[0], text);
+        for (const reply of replies) {
+          await sleep(800 + Math.random() * 1200); // a human-like pause between messages
+          if (reply.image) await sock.sendMessage(jid, { image: Buffer.from(reply.image, 'base64'), caption: reply.caption?.slice(0, 1000) });
+          else if (reply.text) await sock.sendMessage(jid, { text: reply.text });
+        }
         await sock.sendPresenceUpdate('paused', jid);
       } catch {
         // Log only that something failed, never the message or the number.

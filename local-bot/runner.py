@@ -20,9 +20,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "backend"))
+sys.path.insert(0, str(HERE))
 
 from fastapi import HTTPException  # noqa: E402
 from app import bots  # noqa: E402
+from friendly import Friendly  # noqa: E402
 
 STORE = Path(os.getenv("GRIDSHIFT_LOCAL_STORE", HERE / "data" / "workspaces.json"))
 PORT = int(os.getenv("GRIDSHIFT_LOCAL_PORT", "8765"))
@@ -76,20 +78,34 @@ bots._table = _no_shared_store
 bots._pending_chat_reply = lambda *_: None
 
 
-def reply_for(user_id: str, text: str) -> dict:
-    with _lock:  # one message at a time keeps the file store consistent
-        try:
-            reply = bots.handle_message("whatsapp", user_id, text)
-        except HTTPException as error:
-            if error.detail == "local":
-                return {"text": "That command needs the online GridShift service, which this local demo doesn't use."}
-            return {"text": str(error.detail)}
-        except Exception:  # never echo internals or chat content into the chat or logs
-            return {"text": "Something went wrong with that command. Try again, or send help."}
+def _bot_command(user_id: str, text: str) -> dict:
+    """One raw bot command (the deployed bot's own handler), shaped as {"text"} or {"image", "caption"}."""
+    try:
+        reply = bots.handle_message("whatsapp", user_id, text)
+    except HTTPException as error:
+        if error.detail == "local":
+            return {"text": "That needs the online GridShift service, which this local version doesn't use."}
+        return {"text": str(error.detail)}
+    except Exception:  # never echo internals or chat content into the chat or logs
+        return {"text": "Something went wrong there. Try again, or send menu."}
     if reply.startswith("__CHART__"):
         chart = json.loads(reply[len("__CHART__"):])
         return {"image": chart["image"], "caption": chart.get("caption", "")}
     return {"text": reply}
+
+
+# Plain-language layer on top of the bot: menu, everyday phrases, guided questions, readable times.
+_friendly = Friendly(bot_for=lambda user: (lambda command: _bot_command(user, command)),
+                     workspace_for=lambda user: _workspace("whatsapp", user), state={})
+
+
+def reply_for(user_id: str, text: str) -> list[dict]:
+    """Messages to send back for one incoming message."""
+    with _lock:  # one message at a time keeps the file store and conversation state consistent
+        try:
+            return _friendly.handle(user_id, text)
+        except Exception:
+            return [{"text": "Something went wrong there. Send menu to start again."}]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -99,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-            result = reply_for(str(body["user"]), str(body["text"])[:4000])
+            result = {"messages": reply_for(str(body["user"]), str(body["text"])[:4000])}
         except (KeyError, ValueError):
             self.send_error(400)
             return
