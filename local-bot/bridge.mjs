@@ -102,7 +102,9 @@ async function start() {
     for (const { key, update } of updates) {
       if (!update?.pollUpdates || !polls.has(key.id)) continue;
       const poll = polls.get(key.id);
-      const votes = getAggregateVotesInPollMessage({ message: poll.message, pollUpdates: update.pollUpdates });
+      // Votes can arrive as plain Uint8Arrays, which Baileys then reports as an option called "Unknown".
+      const pollUpdates = update.pollUpdates.map(u => (u.vote ? { ...u, vote: { ...u.vote, selectedOptions: (u.vote.selectedOptions ?? []).map(o => Buffer.from(o)) } } : u));
+      const votes = getAggregateVotesInPollMessage({ message: poll.message, pollUpdates });
       const chosen = votes.find(option => option.voters.length > 0)?.name;
       if (!chosen || chosen === poll.last) continue; // ignore un-votes and repeats
       poll.last = chosen;

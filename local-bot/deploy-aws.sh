@@ -20,6 +20,7 @@ dnf install -y docker git
 systemctl enable --now docker
 
 if [ -d "$DIR/.git" ]; then
+  git -C "$DIR" remote set-url origin "$REPO"
   git -C "$DIR" fetch --depth 1 origin "$BRANCH"
   git -C "$DIR" checkout -B "$BRANCH" FETCH_HEAD
 else
