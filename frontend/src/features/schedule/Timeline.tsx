@@ -124,7 +124,7 @@ export function Timeline({ workflow, schedule, backup = null, onConfirmCut }: { 
                 <span className={styles.labelText} data-risky={risky(row)}><b>{row.task.title}</b><small>{detail(row, risky(row))}</small></span>
               </div>
               <div className={styles.track}>
-                {row.state === 'done' && <span className={styles.chip}><Check size={14} aria-hidden />Done before the cut</span>}
+                {row.state === 'done' && <span className={styles.chip}><Check size={14} aria-hidden />Already done</span>}
                 {(row.state === 'scheduled' || row.state === 'preview') && <motion.span layout transition={reflow} aria-hidden
                   className={styles.bar} data-power={row.task.requires_electricity} data-preview={row.state === 'preview'} data-risky={risky(row)}
                   style={{ left: `${row.left}%`, width: `${row.width}%` }}>

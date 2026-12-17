@@ -5,7 +5,7 @@ import { loadWorkspace, saveWorkspace } from '../storage';
 import { reportRowsToOutages } from '../imports';
 import { removeTask as unlinkTask } from '../workflow';
 import { istHour } from '../lib/format';
-import { demoWorkflow } from './demo';
+import { demoWorkflow, morningIst } from './demo';
 import type { BackupPlan, EsmiHistoricalSummary, Evaluation, Outage, Schedule, Task, Workflow } from '../types';
 
 export type Historical = {
@@ -39,6 +39,9 @@ type Workspace = {
 
 const WorkspaceContext = createContext<Workspace | null>(null);
 
+const PROGRESS_FIX = 'gridshift-progress-reset-v1';
+let needsProgressFix: boolean | null = null;
+
 export function useWorkspace(): Workspace {
   const value = useContext(WorkspaceContext);
   if (!value) throw new Error('useWorkspace must be used inside WorkspaceProvider');
@@ -65,6 +68,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [importedCount, setImportedCount] = useState(() => Number(localStorage.getItem('gridshift-imported-count') ?? 0));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [backupPlan, setBackupPlan] = useState<BackupPlan | null>(null);
+  const [replanOnRestore, setReplanOnRestore] = useState(false);
   const toastId = useRef(0);
 
   const notify = useCallback((text: string, tone: ToastTone = 'info') => {
@@ -83,9 +87,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     };
     loadWorkspace().then(saved => {
       if (saved) {
-        setWorkflow(current => ({ ...saved.workflow, historical_hourly_risk: Object.keys(current.historical_hourly_risk).length ? current.historical_hourly_risk : saved.workflow.historical_hourly_risk }));
-        setSchedule(saved.schedule);
-      }
+        // Older versions marked work before every added cut as done and moved the day's start to the cut.
+        // Clear that once, so every task is planned again; the replan runs as soon as the workspace is restored.
+        // Decided once per page load: React runs this effect twice in development, and the second run must agree with the first.
+        needsProgressFix ??= !localStorage.getItem(PROGRESS_FIX);
+        const stale = needsProgressFix && saved.workflow.tasks.some(t => t.completed_minutes > 0);
+        localStorage.setItem(PROGRESS_FIX, '1');
+        const tasks = stale ? saved.workflow.tasks.map(t => ({ ...t, completed_minutes: 0 })) : saved.workflow.tasks;
+        // The day's start had been moved to the last cut; put it back to 8 am that day (replans kept the day's length).
+        const start = stale ? morningIst(new Date(saved.workflow.horizon_start)) : saved.workflow.horizon_start;
+        const moved = (new Date(saved.workflow.horizon_start).getTime() - new Date(start).getTime()) / 3_600_000;
+        const hours = saved.workflow.horizon_hours;
+        setWorkflow(current => ({ ...saved.workflow, horizon_start: stale && moved > 0 ? start : saved.workflow.horizon_start, horizon_hours: hours, tasks, historical_hourly_risk: Object.keys(current.historical_hourly_risk).length ? current.historical_hourly_risk : saved.workflow.historical_hourly_risk }));
+        setSchedule(stale ? null : saved.schedule);
+        if (stale) setReplanOnRestore(true);
+      } else localStorage.setItem(PROGRESS_FIX, '1');
     }).finally(() => setRestored(true));
     health().then(() => setApiStatus('online')).catch(() => setApiStatus('offline'));
     dataSummary().then(data => applyHistorical(data as Historical)).catch(() => Promise.all([
@@ -125,6 +141,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [notify, optimizeWith]);
 
   const runOptimize = useCallback(() => optimizeWith(latest.current.workflow), [optimizeWith]);
+  useEffect(() => { if (restored && replanOnRestore) { setReplanOnRestore(false); optimizeWith(latest.current.workflow); } }, [restored, replanOnRestore, optimizeWith]);
 
   const runEvaluation = useCallback(async () => {
     setPending('evaluate');
