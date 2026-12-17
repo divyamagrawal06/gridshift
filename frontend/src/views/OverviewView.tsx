@@ -15,7 +15,7 @@ import { Section, pageStyles as s } from './Page';
 let staggerPlayed = false;
 
 export function OverviewView() {
-  const { workflow, schedule, historicalStatus, pending, runOptimize, simulateOutage, restored } = useWorkspace();
+  const { workflow, schedule, historicalStatus, pending, runOptimize, simulateOutage, confirmOutage, restored } = useWorkspace();
   const { openOutage } = useUi();
   const reduced = useReducedMotion();
   const go = useSmoothNavigate();
@@ -63,7 +63,7 @@ export function OverviewView() {
       <Section title={schedule ? 'The plan' : 'Your day, before planning'} id="plan-heading"
         aside={<a href="/app/schedule" onClick={go('/app/schedule')} className={s.muted}>Open schedule</a>}>
         {pending && <div className={s.loadingBar} role="progressbar" aria-label={pending === 'reschedule' ? 'Replanning' : 'Planning'} />}
-        {restored ? <Timeline workflow={workflow} schedule={schedule} /> : <div className={s.stack}>{[0, 1, 2, 3].map(i => <Skeleton key={i} height={40} />)}</div>}
+        {restored ? <Timeline workflow={workflow} schedule={schedule} onConfirmCut={pending ? undefined : confirmOutage} /> : <div className={s.stack}>{[0, 1, 2, 3].map(i => <Skeleton key={i} height={40} />)}</div>}
         {!schedule && <p className={s.muted}>Optimize to give each task a time, around its order, deadlines and any power cuts.</p>}
       </Section>
 

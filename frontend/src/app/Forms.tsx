@@ -42,7 +42,7 @@ export function OutageForm({ open, horizonStart, onClose, onSave }: { open: bool
   const [date, setDate] = useState(istDate);
   const [from, setFrom] = useState('10:00');
   const [to, setTo] = useState('11:00');
-  const [status, setStatus] = useState<'planned' | 'confirmed'>('planned');
+  const [status, setStatus] = useState<'planned' | 'confirmed'>('confirmed');
   const [scope, setScope] = useState('Local supply');
   return <Modal open={open} onClose={onClose} title="Add an outage window" description="Times are India Standard Time.">
     <form className={styles.form} onSubmit={e => {
@@ -53,8 +53,8 @@ export function OutageForm({ open, horizonStart, onClose, onSave }: { open: bool
     }}>
       <fieldset className={styles.choice}>
         <legend>What do you know about it?</legend>
-        <label data-checked={status === 'confirmed'}><input type="radio" name="status" checked={status === 'confirmed'} onChange={() => setStatus('confirmed')} /><b>Confirmed</b><span>Power tasks will not be placed in it.</span></label>
-        <label data-checked={status === 'planned'}><input type="radio" name="status" checked={status === 'planned'} onChange={() => setStatus('planned')} /><b>Planned or announced</b><span>Power tasks are nudged away, not blocked.</span></label>
+        <label data-checked={status === 'confirmed'}><input type="radio" name="status" checked={status === 'confirmed'} onChange={() => setStatus('confirmed')} /><b>Power will be off</b><span>No power work is planned in it.</span></label>
+        <label data-checked={status === 'planned'}><input type="radio" name="status" checked={status === 'planned'} onChange={() => setStatus('planned')} /><b>It might go off</b><span>Power work avoids it, unless a deadline needs it.</span></label>
       </fieldset>
       <label className={styles.field}><span>Date</span><input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
       <div className={styles.row}>

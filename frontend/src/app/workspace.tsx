@@ -25,6 +25,8 @@ type Workspace = {
   toasts: Toast[]; dismissToast: (id: number) => void; notify: (text: string, tone?: ToastTone) => void;
   runOptimize: () => Promise<Schedule | null>; runEvaluation: () => Promise<void>;
   addOutage: (outage: Outage) => Promise<void>; simulateOutage: () => Promise<void>;
+  /** Turns an announced (planned) cut into a certain one and replans, so no power work is placed in it. */
+  confirmOutage: (id: string) => Promise<void>;
   importCsv: (file: File) => void; addTask: (task: Task) => void; removeTask: (id: string) => void;
   setDependencies: (id: string, dependencies: string[]) => void;
   /** Backup-power answer from BackupCard (PR #3). While it recommends a run, Schedule previews that plan. */
@@ -63,7 +65,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const notify = useCallback((text: string, tone: ToastTone = 'info') => {
     const id = ++toastId.current;
-    setToasts(current => [...current.slice(-2), { id, tone, text }]);
+    // The same message again replaces the old one instead of stacking a copy.
+    setToasts(current => [...current.filter(t => t.text !== text).slice(-2), { id, tone, text }]);
     window.setTimeout(() => setToasts(current => current.filter(t => t.id !== id)), tone === 'error' ? 9000 : 5000);
   }, []);
   const dismissToast = useCallback((id: number) => setToasts(current => current.filter(t => t.id !== id)), []);
@@ -131,8 +134,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const next = { ...current, outages: [...current.outages.filter(item => item.id !== outage.id), outage] };
     setWorkflow(next);
     if (outage.status === 'confirmed') await rescheduleWith(next, currentSchedule, outage);
-    else notify('Planned outage saved. It nudges power tasks away but does not block them.');
+    else notify('Possible cut saved. Power work avoids it unless a deadline needs it.');
   }, [notify, rescheduleWith]);
+
+  const confirmOutage = useCallback(async (id: string) => {
+    const { workflow: current } = latest.current;
+    const next = { ...current, outages: current.outages.map(o => o.id === id ? { ...o, status: 'confirmed' as const } : o) };
+    setWorkflow(next);
+    await optimizeWith(next);
+  }, [optimizeWith]);
 
   const simulateOutage = useCallback(async () => {
     const { workflow: current, schedule: currentSchedule } = latest.current;
@@ -172,8 +182,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Workspace>(() => ({
     workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts,
-    dismissToast, notify, runOptimize, runEvaluation, addOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, setBackupPlan, exportWorkspace,
-  }), [workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts, dismissToast, notify, runOptimize, runEvaluation, addOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, exportWorkspace]);
+    dismissToast, notify, runOptimize, runEvaluation, addOutage, confirmOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, setBackupPlan, exportWorkspace,
+  }), [workflow, schedule, evaluation, historical, historicalStatus, restored, apiStatus, pending, importedCount, toasts, dismissToast, notify, runOptimize, runEvaluation, addOutage, confirmOutage, simulateOutage, importCsv, addTask, removeTask, setDependencies, backupPlan, exportWorkspace]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

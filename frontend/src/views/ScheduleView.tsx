@@ -9,7 +9,7 @@ import { dateLabel, timeLabel } from '../lib/format';
 import { PageHeader, Section, pageStyles as s } from './Page';
 
 export function ScheduleView() {
-  const { workflow, schedule, pending, runOptimize, simulateOutage, restored, backupPlan, setBackupPlan } = useWorkspace();
+  const { workflow, schedule, pending, runOptimize, simulateOutage, confirmOutage, restored, backupPlan, setBackupPlan } = useWorkspace();
   // With a recommended backup run, the timeline previews that plan; the saved schedule is unchanged (as on main).
   const backupRun = backupPlan?.window ? backupPlan : null;
   const shown = backupRun ? backupRun.schedule_with_backup : schedule;
@@ -28,7 +28,7 @@ export function ScheduleView() {
       <Section title={schedule ? (backupRun ? 'Plan with backup power' : 'Plan') : 'Preview'} id="timeline-heading">
         {pending && <div className={s.loadingBar} role="progressbar" aria-label={pending === 'reschedule' ? 'Replanning around the outage' : 'Planning'} />}
         {!restored ? <div className={s.stack}>{[0, 1, 2, 3, 4].map(i => <Skeleton key={i} height={40} />)}</div>
-          : <div aria-busy={!!pending}><Timeline workflow={workflow} schedule={shown} backup={backupRun ? { start: backupRun.window!.start, end: backupRun.window!.end, label: backupRun.backup.label } : null} /></div>}
+          : <div aria-busy={!!pending}><Timeline workflow={workflow} schedule={shown} onConfirmCut={pending ? undefined : confirmOutage} backup={backupRun ? { start: backupRun.window!.start, end: backupRun.window!.end, label: backupRun.backup.label } : null} /></div>}
         {!schedule && restored && <EmptyState icon={<Clock3 size={20} />} title="No plan yet"
           action={<Button variant="primary" loading={pending === 'optimize'} onClick={() => runOptimize()}>Optimize now</Button>}>
           One tap gives every task a time.
