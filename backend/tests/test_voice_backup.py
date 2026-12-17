@@ -125,6 +125,16 @@ def test_caller_rate_and_limit_are_used_and_not_called_an_example():
     assert too_short["say"].startswith("Do not run the generator. No single run of up to 30 minutes saves a job. Still at risk: Stitch blouses")
 
 
+def test_a_marathi_call_works_when_the_agent_passes_the_words_on():
+    say("save-day", jobs=JOBS)
+    assert "return at about 6:00 PM" in say("power-cut", expected_minutes="४ तास")["say"]
+    answer = {"cost_per_hour": "३५० रुपये", "max_minutes": "माहित नाही"}
+    assert say("backup-plan", run_it="नाही", **answer)["saved_to_plan"] is False and window() is None
+    body = say("backup-plan", run_it="हो", **answer)
+    assert body["saved_to_plan"] is True and body["cost_rupees"] == 525 and window() == (0, 90)
+    assert "guesses about 46 minutes" in say("power-cut", expected_minutes="माहित नाही")["say"]
+
+
 @pytest.mark.parametrize("value", ["", "unknown", None, "0"])
 def test_blank_and_unknown_mean_the_defaults(value):
     cut_for()
