@@ -18,10 +18,12 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from .models import OutageWindow, ScheduleResult, Task, Workflow
-from .scheduler import optimize_schedule
+from .backup import plan_backup
+from .models import BackupSource, OutageWindow, ScheduleResult, Task, Workflow
+from .scheduler import FINE_SLOT_MINUTES, optimize_schedule
 from .validation import validate_workflow
 from .bot_secrets import get_secret
+from .voice_inputs import minutes_or_unknown, rate_or_unknown, yes_or_no
 from .voice_link import (claim_digest, mint_scoped_token, verify_scoped_token,
                          verify_session_assertion)
 
@@ -31,6 +33,12 @@ STATE_TTL_SECONDS = 48 * 60 * 60
 TYPICAL_CUT_MINUTES = 46
 CHECKPOINT_MINUTES = 15
 CUT_ID = "voice-cut"
+MAX_CUT_MINUTES = 12 * 60
+# An example diesel cost, always described as one. The caller's own rate replaces it.
+EXAMPLE_COST_PER_HOUR = 200
+DEFAULT_RUN_LIMIT_MINUTES = 240
+# The caller is waiting on the phone: Sarvam gives up after 15 seconds and a cold start uses about 4.5 of them.
+BACKUP_BUDGET_SECONDS = 5.0
 
 _memory: dict[str, str] = {}
 
@@ -87,17 +95,49 @@ class SaveDayRequest(ShopRequest):
 
 
 class PowerCutRequest(ShopRequest):
-    expected_minutes: int | None = Field(default=None, ge=5, le=12 * 60)
+    # Read by voice_inputs, so an unusable value gets a spoken question instead of an HTTP error.
+    expected_minutes: Any = None
 
-    @field_validator("expected_minutes", mode="before")
-    @classmethod
-    def blank_is_unknown(cls, value: Any) -> Any:
-        return None if value in ("", "unknown", "null", 0, "0") else value
+
+class BackupPlanRequest(ShopRequest):
+    cost_per_hour: Any = None
+    max_minutes: Any = None
+    run_it: Any = False
 
 
 class JobStatusRequest(ShopRequest):
     title: str = Field(min_length=1, max_length=80)
     done: bool
+
+
+class GeneratorRun(BaseModel):
+    """An answer to "should I run the generator?". With `chosen`, the plan may use power inside its window."""
+    asked_at: datetime
+    start: datetime | None = None
+    end: datetime | None = None
+    cost_per_hour: float
+    example_rate: bool
+    max_minutes: int
+    whole_cut_minutes: int
+    limited: bool = False
+    rest_of_cut: bool = False
+    saved_task_ids: list[str] = Field(default_factory=list)
+    at_risk_task_ids: list[str] = Field(default_factory=list)
+    proven: bool = False
+    guess: bool = False
+    chosen: bool = False
+
+    @property
+    def minutes(self) -> int:
+        return int((self.end - self.start).total_seconds() // 60) if self.start and self.end else 0
+
+    @property
+    def cost(self) -> float:
+        return round(self.minutes * self.cost_per_hour / 60, 2)
+
+    @property
+    def whole_cut_cost(self) -> float:
+        return round(self.whole_cut_minutes * self.cost_per_hour / 60, 2)
 
 
 class LinkExchangeRequest(BaseModel):
@@ -142,12 +182,21 @@ def _load(shop_id: str) -> dict | None:
         return None
     saved = json.loads(raw)
     return {"workflow": Workflow.model_validate(saved["workflow"]),
-            "schedule": ScheduleResult.model_validate(saved["schedule"])}
+            "schedule": ScheduleResult.model_validate(saved["schedule"]),
+            "generator": GeneratorRun.model_validate(saved["generator"]) if saved.get("generator") else None,
+            "answer": GeneratorRun.model_validate(saved["answer"]) if saved.get("answer") else None,
+            "action": saved.get("action", "saved"), "revision": saved.get("revision", 0)}
 
 
-def _save(shop_id: str, workflow: Workflow, schedule: ScheduleResult) -> None:
+def _save(shop_id: str, workflow: Workflow, schedule: ScheduleResult, action: str = "saved",
+          generator: GeneratorRun | None = None, answer: GeneratorRun | None = None) -> None:
+    """Store the day. `generator` is the run the caller chose; `answer` is the latest one they heard, chosen or not."""
     key = f"voice#{shop_id}"
-    raw = json.dumps({"workflow": workflow.model_dump(mode="json"), "schedule": schedule.model_dump(mode="json")})
+    raw = json.dumps({"workflow": workflow.model_dump(mode="json"), "schedule": schedule.model_dump(mode="json"),
+                      "generator": generator.model_dump(mode="json") if generator else None,
+                      "answer": (answer or generator).model_dump(mode="json") if answer or generator else None,
+                      # Milliseconds, so it only moves forward, even across a demo reset.
+                      "action": action, "revision": time.time_ns() // 1_000_000})
     try:
         table = _table()
         if table is None:
@@ -187,13 +236,17 @@ def _finished(task: Task) -> bool:
     return task.completed_minutes >= task.duration_minutes
 
 
-def _advance(workflow: Workflow, schedule: ScheduleResult, now: datetime, power_lost: bool = False) -> tuple[Workflow, list[str]]:
+def _advance(workflow: Workflow, schedule: ScheduleResult, now: datetime, power_lost: bool = False,
+             no_power_since: datetime | None = None) -> tuple[Workflow, list[str]]:
     """Move progress forward as if the last plan was followed, and name the jobs assumed finished."""
     placements = {item.task_id: item for item in schedule.placements if item.status == "scheduled"}
     tasks, assumed = [], []
     for task in workflow.tasks:
         placement = placements.get(task.id)
-        if _finished(task) or placement is None or placement.start >= now:
+        if _finished(task) or placement is None or placement.start > now:
+            tasks.append(task)
+            continue
+        if no_power_since and task.requires_electricity and placement.start >= no_power_since:
             tasks.append(task)
             continue
         if placement.end <= now:
@@ -202,7 +255,8 @@ def _advance(workflow: Workflow, schedule: ScheduleResult, now: datetime, power_
             continue
         progress = task.completed_minutes + int((now - placement.start).total_seconds() // 60)
         if power_lost and task.requires_electricity:
-            progress = max(task.completed_minutes, progress // task.checkpoint_minutes * task.checkpoint_minutes)
+            # Work since the last checkpoint is lost, even if a question just before the cut had already counted it.
+            progress = progress // task.checkpoint_minutes * task.checkpoint_minutes
         tasks.append(task.model_copy(update={"completed_minutes": min(task.duration_minutes, progress)}))
     return workflow.model_copy(update={"tasks": tasks, "horizon_start": now}), assumed
 
@@ -253,10 +307,60 @@ def _problem(message: str) -> dict:
 NO_DAY = "No jobs are saved yet. Ask the caller what work they have today."
 
 
-def _replan(shop_id: str, workflow: Workflow, now: datetime, notes: list[str]) -> dict:
-    schedule = optimize_schedule(workflow, max_seconds=2.0)
-    _save(shop_id, workflow, schedule)
+def _with_generator(workflow: Workflow, run: GeneratorRun | None) -> Workflow:
+    """The same day for the solver, with power off only outside the generator window.
+
+    The saved day keeps the cut whole, so the cut can still be updated or ended by its id.
+    """
+    if run is None or not run.minutes:
+        return workflow
+    outages = []
+    for item in workflow.outages:
+        if item.status == "historical" or run.end <= item.start or run.start >= item.end:
+            outages.append(item)
+            continue
+        if item.start < run.start:
+            outages.append(item.model_copy(update={"end": run.start}))
+        if run.end < item.end:
+            outages.append(item.model_copy(update={"id": f"{item.id}-after-generator", "start": run.end}))
+    return workflow.model_copy(update={"outages": outages})
+
+
+def _replan(shop_id: str, workflow: Workflow, now: datetime, notes: list[str], action: str,
+            generator: GeneratorRun | None = None, answer: GeneratorRun | None = None) -> dict:
+    schedule = optimize_schedule(_with_generator(workflow, generator), max_seconds=2.0, slot_minutes=FINE_SLOT_MINUTES)
+    _save(shop_id, workflow, schedule, action, generator, answer)
     return _reply(workflow, schedule, now, notes)
+
+
+def _whole_cut(cut: OutageWindow, since: datetime, max_minutes: int) -> dict:
+    """How long the generator would run from `since` if nobody worked out a shorter run."""
+    minutes = math.ceil((cut.end - since).total_seconds() / 60)
+    return {"whole_cut_minutes": min(max_minutes, minutes), "limited": minutes > max_minutes, "rest_of_cut": since > cut.start}
+
+
+def _unproven(run: GeneratorRun | None) -> GeneratorRun | None:
+    """The jobs changed, so a run chosen for the old list can no longer be called the shortest."""
+    return run.model_copy(update={"proven": False}) if run else None
+
+
+def _refit(run: GeneratorRun | None, cut: OutageWindow, now: datetime) -> tuple[GeneratorRun | None, list[str]]:
+    """Keep a chosen run when the cut changes, trimmed to the new end of the cut."""
+    if run is None or run.end <= now:
+        return run, []
+    if cut.end <= run.start:
+        return None, ["Power should be back before the generator run, so that run is cancelled."]
+    run = run.model_copy(update={"end": min(run.end, cut.end), "guess": cut.source == "estimate", "proven": False,
+                                 **_whole_cut(cut, max(cut.start, run.asked_at), run.max_minutes)})
+    return run, [_run_note(run, now)]
+
+
+def _run_note(run: GeneratorRun, now: datetime) -> str:
+    if run.start > now:
+        return f"The generator is planned from {_clock(run.start)} to {_clock(run.end)}."
+    if run.end > now:
+        return f"The generator is on until {_clock(run.end)}."
+    return f"The generator run ended at {_clock(run.end)}."
 
 
 def _assumed_note(assumed: list[str]) -> list[str]:
@@ -472,12 +576,13 @@ def save_day(request: SaveDayRequest) -> dict:
                               checkpoint_minutes=CHECKPOINT_MINUTES))
         previous = _load(request.shop_id)
         cut = _active_cut(previous["workflow"], now) if previous else None
+        generator = _unproven(previous["generator"]) if cut else None
         workflow = Workflow(horizon_start=now, horizon_hours=_horizon_hours(tasks, now), tasks=tasks, outages=[cut] if cut else [])
         validate_workflow(workflow.model_dump(mode="json"))
     except (ValidationError, ValueError) as error:
         detail = error.errors()[0]["msg"] if isinstance(error, ValidationError) else str(error)
         return _problem(f"That list could not be planned: {detail}.")
-    return _replan(request.shop_id, workflow, now, [f"Saved {len(tasks)} jobs."])
+    return _replan(request.shop_id, workflow, now, [f"Saved {len(tasks)} jobs."], "day_saved", generator)
 
 
 @router.post("/plan")
@@ -492,28 +597,130 @@ def get_plan(request: ShopRequest) -> dict:
     cut = next((item for item in workflow.outages if item.id == CUT_ID), None)
     if cut and _active_cut(workflow, now):
         notes.append(f"Power is marked off until about {_clock(cut.end)}.")
+        if state["generator"]:
+            notes.append(_run_note(state["generator"], now))
     elif cut and cut.source == "estimate":
         notes.append("The expected end of the power cut has passed. Ask if the power is back.")
-    return _replan(request.shop_id, workflow, now, notes)
+    return _replan(request.shop_id, workflow, now, notes, "plan_checked", state["generator"], state["answer"])
 
 
 @router.post("/power-cut")
 def power_cut(request: PowerCutRequest) -> dict:
     """Power just went, or the caller has a better idea of when it returns."""
     now = _now()
+    try:
+        expected = minutes_or_unknown(request.expected_minutes, "length of the power cut", 5, MAX_CUT_MINUTES)
+    except ValueError as error:
+        return _problem(str(error))
     state = _load(request.shop_id)
     if state is None:
         return _problem(NO_DAY)
     ongoing = _active_cut(state["workflow"], now)
-    workflow, assumed = _advance(state["workflow"], state["schedule"], now, power_lost=ongoing is None)
-    minutes = request.expected_minutes or TYPICAL_CUT_MINUTES
-    cut = OutageWindow(id=CUT_ID, start=now, end=now + timedelta(minutes=minutes), status="confirmed",
-                       source="caller" if request.expected_minutes else "estimate", reason="Reported by phone")
+    # A guessed end that passed without "power is back" was a wrong guess: it is the same cut, still going.
+    overdue = next((item for item in state["workflow"].outages if item.id == CUT_ID and item.source == "estimate"), None) if ongoing is None else None
+    same_cut = ongoing or overdue
+    workflow, assumed = _advance(state["workflow"], state["schedule"], now, power_lost=same_cut is None,
+                                 no_power_since=overdue.end if overdue else None)
+    minutes = expected or TYPICAL_CUT_MINUTES
+    cut = OutageWindow(id=CUT_ID, start=same_cut.start if same_cut else now, end=now + timedelta(minutes=minutes), status="confirmed",
+                       source="caller" if expected else "estimate", reason="Reported by phone")
+    generator, notes = _refit(state["generator"], cut, now) if same_cut else (None, [])
     workflow = workflow.model_copy(update={"outages": [item for item in workflow.outages if item.id != CUT_ID] + [cut]})
-    note = (f"Planning for power to return at about {_clock(cut.end)}." if request.expected_minutes else
+    note = (f"Planning for power to return at about {_clock(cut.end)}." if expected else
             f"Return time is unknown, so this plan guesses about {minutes} minutes, until {_clock(cut.end)}. "
             "That is the typical length of an unplanned cut in Delhi records, not a forecast.")
-    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + [note])
+    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + [note, *notes], "power_cut", generator)
+
+
+def _rupees(value: float) -> str:
+    return f"{value:,.0f} rupees"
+
+
+def _names(workflow: Workflow, task_ids: list[str]) -> str:
+    titles = [task.title for task in workflow.tasks if task.id in task_ids]
+    return " and ".join([", ".join(titles[:-1]), titles[-1]] if len(titles) > 1 else titles)
+
+
+def _generator_advice(workflow: Workflow, run: GeneratorRun, outcome: str, newly_at_risk: list[str], running: bool, saving: bool, now: datetime) -> list[str]:
+    """What to tell the caller. Every time, length and cost comes from the solver's answer."""
+    risk = f"Still at risk: {_names(workflow, run.at_risk_task_ids)}." if run.at_risk_task_ids else ""
+    guess = "This depends on the guess about when power returns. Ask again when the caller knows more." if run.guess else ""
+    if not run.minutes:
+        reason = ("All remaining jobs can finish on time around the power cut." if outcome == "nothing_at_risk" else
+                  f"No single run of up to {run.max_minutes} minutes saves a job." if run.proven else
+                  "No run that saves a job was found in the time allowed, but a useful one may exist.")
+        stop = ["It can be switched off now."] if running else []
+        return [line for line in ("Do not run the generator.", *stop, reason, risk, guess) if line]
+    rate = f"at {'an example rate of ' if run.example_rate else ''}{_rupees(run.cost_per_hour)} an hour"
+    if running and run.start < now:
+        left = int((run.end - now).total_seconds() // 60)
+        lines = [f"The generator is already on. Keep it on until {_clock(run.end)}, {left} more minutes.",
+                 f"That costs about {_rupees(left * run.cost_per_hour / 60)} more, {rate}."]
+    else:
+        lines = [f"Run the generator from {_clock(run.start)} to {_clock(run.end)}, {run.minutes} minutes.",
+                 f"It costs about {_rupees(run.cost)}, {rate}."]
+    lines.append(f"It saves {_names(workflow, run.saved_task_ids)}.")
+    if newly_at_risk:
+        lines.append(f"To do that, {_names(workflow, newly_at_risk)} would be late.")
+    if not saving:  # A saved run is followed by the new plan, which names the jobs at risk itself.
+        lines.append(risk or "Nothing else is at risk.")
+    if run.whole_cut_minutes > run.minutes:
+        lines.append(f"Running it {'to its limit' if run.limited else 'for the rest of the cut' if run.rest_of_cut else 'for the whole cut'}, {run.whole_cut_minutes} minutes, would cost about {_rupees(run.whole_cut_cost)}.")
+    lines.append("This is the shortest run that saves this much work." if run.proven else "A shorter run may exist.")
+    if guess:
+        lines.append(guess)
+    lines.append("This run is now part of the plan." if saving else "" if running else "Ask if they want to run it.")
+    return [line for line in lines if line]
+
+
+@router.post("/backup-plan")
+def backup_plan(request: BackupPlanRequest) -> dict:
+    """Answer "should I run the generator?", and save the run if the caller wants it."""
+    now = _now()
+    try:
+        rate = rate_or_unknown(request.cost_per_hour)
+        limit = minutes_or_unknown(request.max_minutes, "longest generator run", 15, 24 * 60)
+        run_it = yes_or_no(request.run_it)
+    except ValueError as error:
+        return _problem(str(error))
+    state = _load(request.shop_id)
+    if state is None:
+        return _problem(NO_DAY)
+    cut = _active_cut(state["workflow"], now)
+    if cut is None:
+        if any(item.id == CUT_ID for item in state["workflow"].outages):
+            return _problem("The expected end of the power cut has passed. Ask if the power is back, or how much longer it will be off.")
+        return _problem("No power cut is saved, so there is no generator plan. Ask if the power is off and when it may return.")
+    chosen: GeneratorRun | None = state["generator"]
+    running = chosen is not None and chosen.start <= now < chosen.end
+    example_rate = rate is None and (chosen is None or chosen.example_rate)
+    rate = rate if rate is not None else chosen.cost_per_hour if chosen else EXAMPLE_COST_PER_HOUR
+    limit = limit or (chosen.max_minutes if chosen else DEFAULT_RUN_LIMIT_MINUTES)
+    workflow, assumed = _advance(state["workflow"], state["schedule"], now)
+    # The solver gets the whole cut, not the part left after an earlier choice, so each answer is worked out afresh.
+    result = plan_backup(workflow, BackupSource(label="generator", cost_per_hour_inr=rate, max_runtime_minutes=limit),
+                         slot_minutes=FINE_SLOT_MINUTES, budget_seconds=BACKUP_BUDGET_SECONDS)
+    window = result.window
+    start = chosen.start if window and running and window.start <= now else window.start if window else None
+    risk = result.at_risk_with_backup
+    already_chosen = chosen is not None and window is not None and (start, window.end, rate) == (chosen.start, chosen.end, chosen.cost_per_hour)
+    run = GeneratorRun(asked_at=now, start=start, end=window.end if window else None, cost_per_hour=rate, example_rate=example_rate, max_minutes=limit,
+                       **_whole_cut(cut, min(start or now, now), limit), saved_task_ids=result.saved_task_ids,
+                       at_risk_task_ids=[*risk.late_task_ids, *risk.unscheduled_task_ids], proven=result.proven_optimal,
+                       guess=cut.source == "estimate", chosen=window is not None and (run_it or already_chosen))
+    notes = _assumed_note(assumed) + _generator_advice(workflow, run, result.outcome, result.newly_at_risk_task_ids, running, run_it, now)
+    if not run_it:
+        # Only a question: the plan in use stays as it was.
+        _save(request.shop_id, state["workflow"], state["schedule"], "generator_checked", chosen, run)
+        reply = {"ok": True, "say": " ".join(notes)}
+    else:
+        _save(request.shop_id, workflow, result.schedule_with_backup, "generator_saved" if window else "generator_not_needed", run if window else None, run)
+        reply = _reply(workflow, result.schedule_with_backup, now, notes)
+    titles = {task.id: task.title for task in workflow.tasks}
+    return {**reply, "recommended": window is not None, "saved_to_plan": run.chosen, "shortest_proven": run.proven and window is not None,
+            "start": _clock(run.start) if window else "", "end": _clock(run.end) if window else "", "minutes": run.minutes, "cost_rupees": run.cost,
+            "jobs_saved": [titles[item] for item in run.saved_task_ids], "jobs_at_risk": [titles[item] for item in run.at_risk_task_ids],
+            "whole_cut_minutes": run.whole_cut_minutes, "whole_cut_cost_rupees": run.whole_cut_cost}
 
 
 @router.post("/power-back")
@@ -524,7 +731,9 @@ def power_back(request: ShopRequest) -> dict:
         return _problem(NO_DAY)
     workflow, assumed = _advance(state["workflow"], state["schedule"], now)
     workflow = workflow.model_copy(update={"outages": [item for item in workflow.outages if item.id != CUT_ID]})
-    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + ["Power is back."])
+    generator = state["generator"]
+    notes = ["Power is back."] + (["The generator can be switched off."] if generator and generator.start <= now < generator.end else [])
+    return _replan(request.shop_id, workflow, now, _assumed_note(assumed) + notes, "power_back")
 
 
 @router.post("/job-status")
@@ -542,4 +751,5 @@ def job_status(request: JobStatusRequest) -> dict:
     workflow = workflow.model_copy(update={"tasks": [item.model_copy(update={"completed_minutes": minutes}) if item.id == task.id else item
                                                      for item in workflow.tasks]})
     note = f"{task.title} is marked {'finished' if request.done else 'not done, so it starts from the beginning'}."
-    return _replan(request.shop_id, workflow, now, _assumed_note([title for title in assumed if title != task.title]) + [note])
+    return _replan(request.shop_id, workflow, now, _assumed_note([title for title in assumed if title != task.title]) + [note],
+                   "job_done" if request.done else "job_not_done", _unproven(state["generator"]))

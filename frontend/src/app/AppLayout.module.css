@@ -101,7 +101,7 @@
   .phoneBar .menu { left: auto; right: 0; top: calc(100% + 8px); bottom: auto; }
   .main { padding: var(--s-6) var(--s-4) calc(var(--tabbar-h) + var(--s-8) + env(safe-area-inset-bottom)); }
   .tabbar {
-    position: fixed; z-index: 30; left: var(--s-3); right: var(--s-3); bottom: calc(var(--s-3) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr);
+    position: fixed; z-index: 30; left: var(--s-3); right: var(--s-3); bottom: calc(var(--s-3) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(6, 1fr);
     height: var(--tabbar-h); padding: 6px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-pop);
   }
   .tab { position: relative; display: grid; place-items: center; align-content: center; gap: 1px; border-radius: 16px; color: var(--ink-2); font-size: var(--fs-micro); font-weight: 500; text-decoration: none; isolation: isolate; }

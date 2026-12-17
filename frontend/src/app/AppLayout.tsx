@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { Link, Outlet, useLocation } from 'react-router';
 import { motion } from 'motion/react';
 import { SmoothNavLink } from '../lib/viewTransition';
-import { CalendarClock, ChartColumn, ChevronsUpDown, CircleHelp, Database, Download, House, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Plus, Workflow } from 'lucide-react';
+import { CalendarClock, ChartColumn, ChevronsUpDown, CircleHelp, Database, Download, House, LayoutDashboard, PanelLeftClose, PanelLeftOpen, PhoneCall, Plus, Workflow } from 'lucide-react';
 import { useWorkspace } from './workspace';
 import { HowWeKnow } from './HowWeKnow';
 import { OutageForm, TaskForm } from './Forms';
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/app/workflow', label: 'Workflow', icon: Workflow },
   { to: '/app/schedule', label: 'Schedule', icon: CalendarClock },
+  { to: '/app/live', label: 'Live call', icon: PhoneCall },
   { to: '/app/evaluation', label: 'Evaluation', icon: ChartColumn },
   { to: '/app/data', label: 'Data', icon: Database },
 ];
